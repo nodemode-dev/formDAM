@@ -1,6 +1,6 @@
 # formDAM license ledger
 
-formDAM itself is Apache-2.0, copyright 2026 NodeAgentc, Inc. (see LICENSE and NOTICE.md; MIT until v1.27.5). Every dependency & binary that enters the tree is classified here before use, per dev-rules licensing policy. Runtime web deps are also tabled in README.md.
+formDAM itself is Apache-2.0, copyright 2026 NodeAgentc, Inc. (see LICENSE and NOTICE.md; MIT until v1.27.5). Every dependency & binary that enters the tree is classified here before use, per dev-rules licensing policy. The full licence texts of everything shipped are in THIRD-PARTY-NOTICES.txt, written and checked by `setup/notices.py`. Runtime web deps are also tabled in README.md.
 
 ## Adobe DNG patent licence
 
@@ -75,7 +75,7 @@ Tauri links these crates unedited (no `[patch]` and no vendored copy):
 | webpki-roots | CDLA-Permissive-2.0 | root certificates for TLS |
 | r-efi | MIT OR Apache-2.0 OR LGPL-2.1-or-later | used under MIT |
 
-The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This ledger and LICENSE ship inside every installer (`bundle.resources`).
+The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This ledger, LICENSE and THIRD-PARTY-NOTICES.txt ship inside every installer (`bundle.resources`); THIRD-PARTY-NOTICES.txt is also frozen into the engine, which shows it under Settings > App > About formDAM, Licences and notices.
 
 ## Build-time only (never distributed)
 

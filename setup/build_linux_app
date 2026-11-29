@@ -95,6 +95,7 @@ pyinstaller --clean --noconfirm --onedir --name formdam-backend \
   --add-data "models:models" \
   --add-data "app/data:app/data" \
   --add-data "../frontend/package.json:." \
+  --add-data "../THIRD-PARTY-NOTICES.txt:." \
   desktop_entry.py
 ./dist/formdam-backend/formdam-backend --selfcheck
 deactivate

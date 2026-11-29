@@ -81,6 +81,8 @@ jobs:
         run: |
           npm ci
           npm test
+      - name: Third-party notices cover what ships
+        run: python setup/notices.py --check
 
   window:
     runs-on: ubuntu-latest

@@ -9,6 +9,7 @@ import { iconEl, type IconName } from "../icons.js";
 import { openModal, textField } from "../modal.js";
 import { toast } from "../toast.js";
 import { privacyPane } from "./privacy.js";
+import { thirdPartyNotices } from "./notices.js";
 
 export type BackgroundControl = { enable: () => void; disable: () => void; update: (bg: { radius: number; glow: number; bloom: number }) => void };
 
@@ -445,7 +446,8 @@ export function openSettings(): void {
       h("p", { class: "settings-hint" }, "Open-source, local-first photo library and asset manager. Apache-2.0 licence; every component and its licence is listed in LICENSES.md."),
       h("details", { class: "settings-notices" },
         h("summary", {}, "Licences and notices"),
-        h("p", { class: "settings-hint" }, "This product includes DNG technology under license by Adobe Systems Incorporated.")),
+        h("p", { class: "settings-hint" }, "This product includes DNG technology under license by Adobe Systems Incorporated."),
+        thirdPartyNotices()),
     ] },
     { key: "library", label: "Library", icon: "library", nodes: [libraryInfo] },
     { key: "vault", label: "Vault & Keychain", icon: "lock", nodes: [keychainWrap] },
