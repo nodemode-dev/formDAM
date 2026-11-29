@@ -32,7 +32,7 @@ function paletteBody(item: Media): HTMLElement {
 
 function captionBody(item: Media, signal: AbortSignal): HTMLElement {
   const listBox = h("div", { class: "asset-cues" }, h("div", { class: "asset-sub" }, "Loading cues..."));
-  void api<{ cues: Array<{ start: number; end: number; text: string }> }>(`/media/${item.id}/cues`).then((body) => {
+  void api<{ cues: Array<{ start: number; end: number; text: string }> }>(`/media/${item.id}/cues`, { signal }).then((body) => {
     if (signal.aborted) return;
     listBox.replaceChildren(...body.cues.slice(0, 2000).map((cue) =>
       h("div", { class: "cue" }, h("span", { class: "cue-at" }, `${clockLabel(cue.start)} to ${clockLabel(cue.end)}`),
@@ -45,7 +45,7 @@ function lottieBody(item: Media, signal: AbortSignal): HTMLElement {
   const stage = h("div", { class: "asset-lottie" });
   void Promise.all([
     import("lottie-web/build/player/lottie_light"),
-    api<Record<string, unknown>>(`/media/${item.id}/lottie`),
+    api<Record<string, unknown>>(`/media/${item.id}/lottie`, { signal }),
   ]).then(([mod, data]) => {
     if (signal.aborted) return;
     const anim = mod.default.loadAnimation({ container: stage, renderer: "svg", loop: true, autoplay: true, animationData: data });
@@ -83,11 +83,31 @@ function excerptBody(item: Media): HTMLElement {
 
 interface ViewerMesh { positions: number[]; indices: number[]; points: boolean }
 
-function drawMesh(canvas: HTMLCanvasElement, mesh: ViewerMesh, yaw: number, pitch: number): void {
+interface MeshInk { ground: string; face: [number, number, number] }
+
+function rgbOf(ctx: CanvasRenderingContext2D, color: string): [number, number, number] {
+  ctx.fillStyle = color;
+  const value = String(ctx.fillStyle);
+  if (value.startsWith("#") && value.length === 7) {
+    return [parseInt(value.slice(1, 3), 16), parseInt(value.slice(3, 5), 16), parseInt(value.slice(5, 7), 16)];
+  }
+  const parts = value.match(/[\d.]+/g) ?? ["214", "204", "186"];
+  return [Number(parts[0]), Number(parts[1]), Number(parts[2])];
+}
+
+function meshInk(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): MeshInk {
+  const style = getComputedStyle(canvas);
+  const ground = style.getPropertyValue("--glass-bg-2").trim() || style.backgroundColor;
+  return { ground, face: rgbOf(ctx, style.getPropertyValue("--text").trim() || style.color) };
+}
+
+function drawMesh(canvas: HTMLCanvasElement, mesh: ViewerMesh, yaw: number, pitch: number, ink: MeshInk): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const w = canvas.width, hgt = canvas.height, scale = Math.min(w, hgt) * 0.8;
-  ctx.fillStyle = "#1e1c18";
+  const [fr, fg, fb] = ink.face;
+  ctx.clearRect(0, 0, w, hgt);
+  ctx.fillStyle = ink.ground;
   ctx.fillRect(0, 0, w, hgt);
   const p = mesh.positions;
   const proj: Array<[number, number, number]> = [];
@@ -95,7 +115,7 @@ function drawMesh(canvas: HTMLCanvasElement, mesh: ViewerMesh, yaw: number, pitc
   const sx = (v: [number, number, number]) => w / 2 + v[0] * scale;
   const sy = (v: [number, number, number]) => hgt / 2 - v[1] * scale;
   if (mesh.points || mesh.indices.length === 0) {
-    ctx.fillStyle = "#d6ccba";
+    ctx.fillStyle = `rgb(${fr}, ${fg}, ${fb})`;
     for (const v of proj) ctx.fillRect(sx(v), sy(v), 1.5, 1.5);
     return;
   }
@@ -112,7 +132,7 @@ function drawMesh(canvas: HTMLCanvasElement, mesh: ViewerMesh, yaw: number, pitc
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const len = Math.hypot(nx, ny, nz) || 1;
     const shade = 0.28 + 0.72 * Math.abs((nx * 0.35 + ny * 0.55 + nz * 0.76) / len);
-    ctx.fillStyle = `rgb(${Math.round(214 * shade)}, ${Math.round(204 * shade)}, ${Math.round(186 * shade)})`;
+    ctx.fillStyle = `rgb(${Math.round(fr * shade)}, ${Math.round(fg * shade)}, ${Math.round(fb * shade)})`;
     ctx.beginPath();
     ctx.moveTo(sx(A), sy(A));
     ctx.lineTo(sx(B), sy(B));
@@ -127,13 +147,15 @@ function modelBody(item: Media, signal: AbortSignal): HTMLElement {
   const still = h("img", { class: "asset-preview", alt: item.name, src: thumbUrl(item.id, 768), draggable: "false" });
   const box = h("div", { class: "asset-model" }, still);
   let yaw = 0.62, pitch = 0.42, spinning = true, frame = 0;
-  void api<ViewerMesh>(`/media/${item.id}/mesh`).then((mesh) => {
+  void api<ViewerMesh>(`/media/${item.id}/mesh`, { signal }).then((mesh) => {
     if (signal.aborted) return;
     box.replaceChildren(canvas);
+    const ctx = canvas.getContext("2d");
+    const ink = ctx ? meshInk(canvas, ctx) : { ground: "transparent", face: [214, 204, 186] as [number, number, number] };
     const tick = () => {
       if (signal.aborted) return;
       if (spinning) yaw += 0.01;
-      drawMesh(canvas, mesh, yaw, pitch);
+      drawMesh(canvas, mesh, yaw, pitch, ink);
       frame = requestAnimationFrame(tick);
     };
     tick();
@@ -145,8 +167,14 @@ function modelBody(item: Media, signal: AbortSignal): HTMLElement {
         yaw = y0 + (ev.clientX - startX) / 150;
         pitch = Math.max(-1.5, Math.min(1.5, p0 + (ev.clientY - startY) / 150));
       };
+      const end = () => {
+        canvas.removeEventListener("pointermove", move);
+        canvas.removeEventListener("pointerup", end);
+        canvas.removeEventListener("pointercancel", end);
+      };
       canvas.addEventListener("pointermove", move, { signal });
-      canvas.addEventListener("pointerup", () => canvas.removeEventListener("pointermove", move), { once: true, signal });
+      canvas.addEventListener("pointerup", end, { signal });
+      canvas.addEventListener("pointercancel", end, { signal });
     }, { signal });
     canvas.addEventListener("dblclick", () => { spinning = !spinning; }, { signal });
   }).catch(() => undefined);

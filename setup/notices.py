@@ -16,6 +16,11 @@ import notices_crates  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, "THIRD-PARTY-NOTICES.txt")
 REQUIREMENTS = ("backend/requirements.txt", "backend/requirements_macos.txt")
+TARGETS = (
+    {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix", "python_version": "3.12"},
+    {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix", "python_version": "3.12"},
+    {"sys_platform": "win32", "platform_system": "Windows", "os_name": "nt", "python_version": "3.12"},
+)
 RULE = "=" * 78
 THIN = "-" * 78
 HEADER_LINE = re.compile(r"^(python|npm|crate|runtime|binary): (\S+) (\S+)$")
@@ -76,7 +81,8 @@ def _wanted(requirement: str) -> Optional[str]:
         try:
             from packaging.markers import Marker
 
-            if not Marker(marker.strip()).evaluate():
+            parsed = Marker(marker.strip())
+            if not any(parsed.evaluate(target) for target in TARGETS):
                 return None
         except Exception:
             pass
@@ -84,7 +90,7 @@ def _wanted(requirement: str) -> Optional[str]:
     return norm(match.group(1)) if match else None
 
 
-def python_closure(roots: Dict[str, Optional[str]]) -> Dict[str, md.Distribution]:
+def python_closure(roots: Dict[str, Optional[str]], missing: Optional[Set[str]] = None) -> Dict[str, md.Distribution]:
     found: Dict[str, md.Distribution] = {}
     queue = list(roots)
     while queue:
@@ -94,6 +100,8 @@ def python_closure(roots: Dict[str, Optional[str]]) -> Dict[str, md.Distribution
         try:
             dist = md.distribution(name)
         except md.PackageNotFoundError:
+            if missing is not None and name not in roots:
+                missing.add(name)
             continue
         found[name] = dist
         queue.extend(dep for dep in map(_wanted, dist.requires or []) if dep and dep not in found)
@@ -280,7 +288,10 @@ def _previous() -> List[Section]:
 
 
 def generate(offline: bool) -> List[Section]:
-    closure = python_closure(requirement_roots())
+    missing: Set[str] = set()
+    closure = python_closure(requirement_roots(), missing)
+    for name in sorted(missing):
+        print(f"required on some platform but not installed here: {name}", file=sys.stderr)
     current = python_sections(closure)
     kept = [s for s in _previous() if s.kind == "python" and s.name not in closure]
     for section in kept:

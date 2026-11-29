@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/assetbodies.ts, audioplayer.ts, trim.ts, vaultmove.ts, importer.ts · review fixes for the window
+- refers-to: styles/assets.css .asset-preview, .asset-font, .asset-cues, .asset-excerpt, .asset-model, .asset-turntable, .swatch-chip; styles/audio.css .no-wave; assetbodies.ts meshInk, rgbOf, drawMesh, modelBody, captionBody, lottieBody; audioplayer.ts key, wave drag; trim.ts trimSurface, openTrim, done; editor.ts paste-edits shortcut; vaultmove.ts referencedCount; importer.ts mediaFiles; engine/assetkinds.ts assetFacts
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+From the branch review. The asset panel is centred, so every body that filled in late moved the head and buttons; each body now has its height from the start (previews, PDF pages and the model box 56vh, the font box 40vh with its fallback image inside it, cues 50vh, the excerpt 56vh), and an audio track keeps its height when the waveform cannot be fetched. The turntable reads its ground and face colours from --glass-bg-2 and --text, the swatch rim uses --glass-border and the wave colours fall back to the text colour. Mesh, cue and Lottie fetches carry the body's abort signal, and drags end on pointercancel as well as pointerup. The viewer's audio keys do nothing while a dialog or an editor (Trim included) is open, Trim pauses whatever was playing and releases its video when it closes, a failed Trim save shows an error, and the paste-edits shortcut is off during Trim. The vault-move confirm counts an item it has not loaded as referenced, so it asks rather than moving silently. Dropped dotfiles, Office lock files and desktop.ini are skipped, and assetFacts builds its rows without pushing into the handler's array.
+
 ### ui/components/vaultmove.ts · confirm before an in-place original moves into the vault
 - refers-to: vaultmove.ts (new) referencedCount, vaultMoveText, confirmVaultMove; selectbar.ts Hide, Delete, Add to Album (private); grid.ts context Hide and Move to Trash; viewer.ts Hide and Delete; dedup.ts Keep this one and Trash; tests/vaultmove.test.ts
 - kind: feat

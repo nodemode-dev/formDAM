@@ -870,7 +870,7 @@ export function registerEditor(): void {
   tileHooks.ctx.push(editEntries);
   selectbarExtras.push({ label: "Paste Edits", icon: "copy", handler: (ids) => { if (clipboard) void pasteEdits(ids); else toast("Copy edits from an edited photo first"); } });
   window.addEventListener("keydown", (event) => {
-    if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || open) return;
+    if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || open || isTrimming()) return;
     const key = event.key.toLowerCase();
     const viewerId = store.viewer ? store.viewer.ids[store.viewer.index] : null;
     const ids = viewerId !== null && viewerId !== undefined ? [viewerId] : [...store.selection];

@@ -7,7 +7,8 @@ describe("moving referenced originals into the vault", () => {
   it("counts only items added in place", () => {
     state.byId.set(1, { id: 1, referenced: 1 } as Media);
     state.byId.set(2, { id: 2, referenced: 0 } as Media);
-    expect(referencedCount([1, 2, 3])).toBe(1);
+    expect(referencedCount([1, 2])).toBe(1);
+    expect(referencedCount([2, 3])).toBe(1);
     expect(referencedCount([2, 3], [{ id: 3, referenced: 1 }])).toBe(1);
     expect(referencedCount([1], [{ id: 1, referenced: 0 }])).toBe(0);
   });

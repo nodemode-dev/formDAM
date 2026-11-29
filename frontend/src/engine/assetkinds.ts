@@ -222,7 +222,7 @@ const FACTS: Readonly<Record<string, (facts: AssetFacts) => FactRow[]>> = {
 export function assetFacts(item: Pick<Media, "kind" | "subkind" | "asset" | "pages">): FactRow[] {
   const facts = item.asset ?? {};
   const key = item.subkind && FACTS[`${item.kind}:${item.subkind}`] ? `${item.kind}:${item.subkind}` : item.kind;
-  const rows = FACTS[key]?.(facts) ?? [];
-  if (typeof facts.error === "string") rows.push(["Note", facts.error]);
+  const base = FACTS[key]?.(facts) ?? [];
+  const rows: FactRow[] = typeof facts.error === "string" ? [...base, ["Note", facts.error]] : base;
   return rows.filter(([, value]) => value !== "");
 }

@@ -6,7 +6,11 @@ interface Placed { id: number; referenced?: number }
 
 export function referencedCount(ids: number[], known: Placed[] = []): number {
   const given = new Map(known.map((item) => [item.id, item.referenced]));
-  return ids.filter((id) => (given.has(id) ? given.get(id) : state.byId.get(id)?.referenced)).length;
+  return ids.filter((id) => {
+    if (given.has(id)) return Boolean(given.get(id));
+    const known = state.byId.get(id);
+    return known === undefined || Boolean(known.referenced);
+  }).length;
 }
 
 export function vaultMoveText(count: number, verb: string): string {

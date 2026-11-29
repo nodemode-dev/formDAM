@@ -20,11 +20,20 @@ function trimSurface(item: Media): { el: HTMLElement; media: HTMLMediaElement; d
     return { el: player.el, media: player.audio, dispose: player.dispose };
   }
   const video = h("video", { src: fileUrl(item.id), controls: true, playsinline: true, class: "trim-video" }) as HTMLVideoElement;
-  return { el: video, media: video, dispose: () => video.pause() };
+  return {
+    el: video,
+    media: video,
+    dispose: () => {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    },
+  };
 }
 
 export function openTrim(item: Media): void {
   trimming = true;
+  document.querySelectorAll("audio, video").forEach((playing) => (playing as HTMLMediaElement).pause());
   const surface = trimSurface(item);
   const media = surface.media;
   const inRange = h("input", { type: "range", min: "0", max: "1000", value: "0", class: "ed-range" }) as HTMLInputElement;
@@ -88,7 +97,15 @@ export function openTrim(item: Media): void {
   };
   cancel.addEventListener("click", close);
   reset.addEventListener("click", () => { inRange.value = "0"; outRange.value = "1000"; sync(); });
-  done.addEventListener("click", async () => { await save(); toast("Trim saved"); close(); });
+  done.addEventListener("click", async () => {
+    try {
+      await save();
+      toast("Trim saved");
+      close();
+    } catch (err) {
+      toast(String((err as Error).message), "error");
+    }
+  });
   asNew.addEventListener("click", async () => {
     if (!(await save())) { toast("Move the start or end first"); return; }
     try {

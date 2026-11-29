@@ -72,8 +72,8 @@ export function createAudioPlayer(item: Media, autoplay = true): AudioPlayer {
     const played = duration() ? audio.currentTime / duration() : 0;
     const bars = resamplePeaks(peaks.length ? peaks : [0.02], Math.max(1, Math.floor(width / BAR_STRIDE)));
     const middle = height / 2;
-    const ahead = cssColor(el, "--wave-ahead", "rgba(255,255,255,0.35)");
-    const behind = cssColor(el, "--wave-played", "rgba(255,255,255,0.92)");
+    const ahead = cssColor(el, "--wave-ahead", getComputedStyle(el).color);
+    const behind = cssColor(el, "--wave-played", getComputedStyle(el).color);
     bars.forEach((value, i) => {
       const x = i * BAR_STRIDE;
       const span = Math.max(1, value * height * 0.46);
@@ -143,9 +143,11 @@ export function createAudioPlayer(item: Media, autoplay = true): AudioPlayer {
     const up = () => {
       wave.removeEventListener("pointermove", move);
       wave.removeEventListener("pointerup", up);
+      wave.removeEventListener("pointercancel", up);
     };
     wave.addEventListener("pointermove", move);
     wave.addEventListener("pointerup", up);
+    wave.addEventListener("pointercancel", up);
   });
   el.addEventListener("click", (event) => event.stopPropagation());
   playBtn.addEventListener("click", toggle);
@@ -173,6 +175,7 @@ export function createAudioPlayer(item: Media, autoplay = true): AudioPlayer {
     audio,
     key: (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return false;
+      if (document.querySelector(".modal-backdrop, .editor.open")) return false;
       const target = event.target as HTMLElement | null;
       if (target && target.closest("input, textarea, select, [contenteditable=\"true\"]")) return false;
       const handled = act(audioKeyAction(event.key, event.shiftKey));

@@ -132,6 +132,7 @@ export function mountImportPage(host: HTMLElement): () => void {
   function mediaFiles(list: FileList | null): globalThis.File[] {
     if (!list) return [];
     return [...list].filter((file) => {
+      if (file.name.startsWith(".") || file.name.startsWith("~$") || file.name.toLowerCase() === "desktop.ini") return false;
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       return file.type.startsWith("image/") || file.type.startsWith("video/") || file.type.startsWith("audio/") || MEDIA_DROP.has(ext) || (ext !== "" && ext !== file.name.toLowerCase());
     });
