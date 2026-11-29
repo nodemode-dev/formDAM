@@ -109,13 +109,13 @@ class Copier:
             return self.dictionary(value, role)
         if isinstance(value, ArrayObject):
             return self.array(value)
-        if isinstance(value, (str, bytes)):
-            sniff(value if isinstance(value, bytes) else value.encode("utf-8", "ignore"))
-        return value
+        return fresh(value)
 
     def dictionary(self, value: Any, role: Optional[str] = None, skip: FrozenSet[str] = frozenset()) -> Any:
         from pypdf.generic import DictionaryObject, NameObject
 
+        if role == "charprocs":
+            return self.glyphs(value)
         allowed = _allowed(value, role)
         out = DictionaryObject()
         for key in value:
@@ -123,22 +123,53 @@ class Copier:
                 out[NameObject(key)] = self.copy(value.raw_get(key), _child_role(value, key, role))
         return out
 
-    def array(self, value: Any) -> Any:
-        from pypdf.generic import ArrayObject, ByteStringObject, NameObject
+    def glyphs(self, value: Any) -> Any:
+        from pypdf.generic import DictionaryObject, NameObject, StreamObject
 
-        if value and value[0] == "/ICCBased":
+        out = DictionaryObject()
+        for key in value:
+            target = value.raw_get(key)
+            if not isinstance(target.get_object(), StreamObject):
+                raise refused("a Type 3 font has a glyph that is not a content stream")
+            out[NameObject(str(key))] = self.copy(target, "content")
+        return out
+
+    def array(self, value: Any) -> Any:
+        from pypdf.generic import ArrayObject, NameObject
+
+        head = value[0].get_object() if value else None
+        if head == "/ICCBased":
             return NameObject(DEVICE_BY_N.get(int(value[1].get_object().get("/N", 3)), "/DeviceRGB"))
-        if value and value[0] == "/Indexed" and len(value) == 4:
-            lookup = value[3].get_object()
-            table = lookup.get_data() if hasattr(lookup, "get_data") else bytes(lookup)
-            sniff(table)
-            return ArrayObject([NameObject("/Indexed"), self.copy(value[1]), value[2], ByteStringObject(table)])
+        if head == "/Indexed":
+            return self.indexed(value)
         return ArrayObject(self.copy(item) for item in value)
+
+    def indexed(self, value: Any) -> Any:
+        from pypdf.generic import ArrayObject, ByteStringObject, NameObject, NumberObject, StreamObject, TextStringObject
+
+        if len(value) != 4:
+            raise refused("an indexed colour space is malformed")
+        top = value[2].get_object()
+        if isinstance(top, bool) or not isinstance(top, int) or not 0 <= int(top) <= 255:
+            raise refused("an indexed colour space has an impossible size")
+        comps = _components(value[1])
+        lookup = value[3].get_object()
+        if isinstance(lookup, StreamObject):
+            table = lookup.get_data()
+        elif isinstance(lookup, TextStringObject):
+            table = lookup.original_bytes
+        else:
+            table = bytes(lookup)
+        if comps == 0 or len(table) < (int(top) + 1) * comps:
+            raise refused("an indexed colour space has a table that does not fit it")
+        table = table[:(int(top) + 1) * comps]
+        sniff(table)
+        return ArrayObject([NameObject("/Indexed"), self.copy(value[1]), NumberObject(int(top)), ByteStringObject(table)])
 
     def stream(self, value: Any, role: Optional[str]) -> Any:
         from pypdf.generic import NameObject
 
-        if value.get("/Subtype") == "/Image":
+        if role != "content" and value.get("/Subtype") == "/Image":
             return self.image(value)
         if role in FONT_PROGRAMS:
             data = value.get_data()
@@ -212,8 +243,6 @@ def _allowed(value: Any, role: Optional[str]) -> FrozenSet[str]:
         return IMAGE
     if role == "form" or value.get("/Subtype") == "/Form":
         return PATTERN | FORM if "/PatternType" in value else FORM
-    if role == "charprocs":
-        return frozenset(value.keys())
     kind = value.get("/Type")
     if kind == "/Font":
         return FONT
@@ -231,10 +260,8 @@ def _allowed(value: Any, role: Optional[str]) -> FrozenSet[str]:
 def _child_role(value: Any, key: str, role: Optional[str]) -> Optional[str]:
     if key in FONT_PROGRAMS and value.get("/Type") == "/FontDescriptor":
         return key
-    if key == "/CharProcs":
+    if key == "/CharProcs" and value.get("/Type") == "/Font":
         return "charprocs"
-    if role == "charprocs":
-        return "content"
     return None
 
 
@@ -247,6 +274,29 @@ def _components(space: Any) -> int:
             return 1
         return 0
     return COMPONENTS.get(str(space), 0)
+
+
+def fresh(value: Any) -> Any:
+    from pypdf.generic import (BooleanObject, ByteStringObject, FloatObject, NameObject, NullObject, NumberObject,
+                               TextStringObject)
+
+    if isinstance(value, BooleanObject):
+        return BooleanObject(bool(value.value))
+    if isinstance(value, NameObject):
+        return NameObject(str(value))
+    if isinstance(value, NumberObject):
+        return NumberObject(int(value))
+    if isinstance(value, FloatObject):
+        return FloatObject(float(value))
+    if isinstance(value, NullObject):
+        return NullObject()
+    if isinstance(value, ByteStringObject):
+        sniff(bytes(value))
+        return ByteStringObject(bytes(value))
+    if isinstance(value, TextStringObject):
+        sniff(str(value).encode("utf-8", "ignore"))
+        return TextStringObject(str(value))
+    raise refused("this PDF holds an object formDAM cannot rebuild")
 
 
 def filters(value: Any) -> List[str]:

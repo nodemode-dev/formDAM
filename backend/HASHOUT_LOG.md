@@ -1,5 +1,12 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### services/pdfcopy.py · Type 3 glyphs, indexed colour tables, nothing from the source reused
+- refers-to: pdfcopy Copier.glyphs, Copier.indexed, fresh, _child_role; tests/test_formats_extra.py type3_font, indexed_image and their tests
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+A Type 3 font's /CharProcs (read only from a real /Font dictionary) keeps an entry only when it resolves to a stream, which is copied as a content stream (parsed, inline images refused, sniffed); an entry that is anything else refuses the PDF. An /Indexed colour space must have four entries, a highest index that resolves to an integer from 0 to 255 (written as a new number, never as a reference into the source), a base space whose component count is known and a table at least (index + 1) times that long, which is cut to that length, searched and written as a new byte string. No object from the source document reaches the writer unchanged: names, numbers, reals, booleans, null and strings are rebuilt from their values (strings searched on the way), arrays, dictionaries and streams are copied by the copier, and any other kind of object refuses the PDF.
+
 ### setup/notices.py, setup/notices_crates.py, routers/system.py · THIRD-PARTY-NOTICES.txt
 - refers-to: setup/notices.py (new) requirement_roots, python_closure, python_sections, runtime_section, npm_production, npm_sections, crate_sections, ffmpeg_section, render, parse, generate, check; setup/notices_crates.py (new) locked_crates, cargo_metadata, describe; config.notices_path; routers/system.py /notices; tauri.conf.json bundle.resources; setup/build_macos_app, build_linux_app, build_windows_app.bat --add-data; .github/workflows/ci.yml test job; tests/test_notices.py
 - kind: feat

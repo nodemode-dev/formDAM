@@ -620,6 +620,59 @@ def test_pdf_dictionaries_keep_only_known_keys(tmp_path):
     assert set(face) == {"/Type", "/Subtype", "/BaseFont"} and b"harbour" not in clean
 
 
+def type3_font(writer, page, glyph):
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject
+
+    face = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type3"),
+                             NameObject("/FontBBox"): ArrayObject([NumberObject(0)] * 4),
+                             NameObject("/FontMatrix"): ArrayObject([NumberObject(1)] * 6),
+                             NameObject("/CharProcs"): DictionaryObject({NameObject("/a"): glyph})})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/T3"): writer._add_object(face)})})
+    page[NameObject("/Contents")] = stream_of(writer, b"BT /T3 12 Tf (a) Tj ET")
+
+
+def test_pdf_type3_glyphs_must_be_content_streams(tmp_path):
+    from pypdf import PdfReader
+    from pypdf.generic import NameObject, NumberObject
+
+    from app.services import filestrip
+
+    good = pdf_with(tmp_path, lambda w, p: type3_font(w, p, stream_of(w, b"0 0 m 1 1 l S")))
+    face = PdfReader(io.BytesIO(filestrip.clean_member("a.pdf", good))).pages[0]["/Resources"]["/Font"]["/T3"].get_object()
+    assert face["/CharProcs"]["/a"].get_object().get_data() == b"0 0 m 1 1 l S"
+    for glyph in (NumberObject(7), NameObject("/Nothing")):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p, g=glyph: type3_font(w, p, g)))
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p: type3_font(w, p, stream_of(w, located_tiff()))))
+
+
+def indexed_image(writer, page, top, table):
+    from pypdf.generic import ArrayObject, ByteStringObject, DictionaryObject, NameObject, NumberObject
+
+    space = ArrayObject([NameObject("/Indexed"), NameObject("/DeviceRGB"), top, ByteStringObject(table)])
+    image = stream_of(writer, bytes([0, 1, 1, 0]), Type=NameObject("/XObject"), Subtype=NameObject("/Image"),
+                      Width=NumberObject(2), Height=NumberObject(2), ColorSpace=space, BitsPerComponent=NumberObject(8))
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): image})})
+    page[NameObject("/Contents")] = stream_of(writer, b"q 2 0 0 2 0 0 cm /Im0 Do Q")
+
+
+def test_pdf_indexed_colour_tables_are_checked_and_written_fresh(tmp_path):
+    from pypdf import PdfReader
+    from pypdf.generic import IndirectObject, NumberObject
+
+    from app.services import filestrip
+
+    palette = bytes([255, 0, 0, 0, 0, 255])
+    good = pdf_with(tmp_path, lambda w, p: indexed_image(w, p, w._add_object(NumberObject(1)), palette))
+    image = PdfReader(io.BytesIO(filestrip.clean_member("a.pdf", good))).pages[0]["/Resources"]["/XObject"]["/Im0"].get_object()
+    space = image["/ColorSpace"]
+    assert not isinstance(space[2], IndirectObject) and space[2] == 1 and bytes(getattr(space[3], "original_bytes", space[3])) == palette
+    for top, table in ((NumberObject(300), palette * 200), (NumberObject(-1), palette), (NumberObject(5), palette)):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p, t=top, b=table: indexed_image(w, p, t, b)))
+
+
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
     from app.services import filestrip, gallerysvc
 
