@@ -16,6 +16,7 @@ PEAKS = 1000
 WAVE_VER = 1
 DECODE_RATE = 8000
 READ_CHUNK = 1 << 16
+MAX_FOUND = 200_000
 DECODE_TIMEOUT = 600
 MIN_DECODED = 0.5
 BACKGROUND = (24, 22, 18)
@@ -91,6 +92,8 @@ def _ffmpeg_peaks(binary: str, src: Optional[str], data: Optional[bytes], durati
     found: List[float] = []
     total = 0
     carry = np.zeros(0, dtype=np.int16)
+    watchdog = threading.Timer(DECODE_TIMEOUT, proc.kill)
+    watchdog.start()
     try:
         while True:
             block = proc.stdout.read(READ_CHUNK)
@@ -102,11 +105,14 @@ def _ffmpeg_peaks(binary: str, src: Optional[str], data: Optional[bytes], durati
             whole = (samples.size // window) * window
             if whole:
                 found.extend(np.abs(samples[:whole].astype(np.int32)).reshape(-1, window).max(axis=1).tolist())
+                if len(found) > MAX_FOUND:
+                    found, window = [max(found[i:i + 2]) for i in range(0, len(found), 2)], window * 2
             carry = samples[whole:]
         if carry.size:
             found.append(float(np.abs(carry.astype(np.int32)).max()))
         proc.wait(timeout=DECODE_TIMEOUT)
     finally:
+        watchdog.cancel()
         if proc.poll() is None:
             proc.kill()
             proc.wait()

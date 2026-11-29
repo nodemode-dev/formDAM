@@ -1,10 +1,9 @@
 import glob
 import hashlib
 import os
-from typing import Optional
+from typing import Any, List, Optional
 
 from ..config import cache_dir, originals_dir
-from ..db import q1
 
 
 def folder() -> str:
@@ -38,22 +37,38 @@ def _inside(full: str, library: str) -> bool:
         return False
 
 
-def owner(full: str, name: Optional[str] = None, size: Optional[int] = None):
+def _rows(full: str, name: Optional[str], size: Optional[int]) -> List[Any]:
+    from ..db import q
+
     paths = [full]
     library = originals_dir()
     if _inside(full, library):
         paths.append(os.path.relpath(full, library))
-    for path in paths:
-        row = q1("SELECT * FROM media WHERE rel_path=? LIMIT 1", (path,))
-        if row is not None:
-            return row
+    rows = [row for path in paths for row in q("SELECT * FROM media WHERE rel_path=?", (path,))]
     if name is not None and size is not None:
-        return q1("SELECT * FROM media WHERE name=? AND size=? LIMIT 1", (name, size))
-    return None
+        rows += q("SELECT * FROM media WHERE name=? AND size=?", (name, size))
+    return rows
+
+
+class ProtectedIndex:
+    def __init__(self) -> None:
+        from .. import vaultcrypt
+        from ..db import q
+
+        library = originals_dir()
+        self.paths, self.named = set(), set()
+        for row in q("SELECT * FROM media WHERE hidden=1 OR trashed_ts IS NOT NULL OR private=1 OR live_of IS NOT NULL"):
+            if not vaultcrypt.protected(row):
+                continue
+            rel = row["rel_path"]
+            self.paths.add(rel if os.path.isabs(rel) else os.path.join(library, rel))
+            self.named.add((row["name"], row["size"]))
+
+    def covers(self, full: str, name: str, size: int) -> bool:
+        return full in self.paths or (name, size) in self.named
 
 
 def is_protected(full: str, name: Optional[str] = None, size: Optional[int] = None) -> bool:
     from .. import vaultcrypt
 
-    row = owner(full, name, size)
-    return row is not None and vaultcrypt.protected(row)
+    return any(vaultcrypt.protected(row) for row in _rows(full, name, size))

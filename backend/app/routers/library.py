@@ -236,6 +236,7 @@ def browse_disk(path: str = Query("", max_length=4000)):
     if not os.path.isdir(target):
         raise HTTPException(404, detail="That folder does not exist")
     dirs, files = [], []
+    guard = fsthumbs.ProtectedIndex()
     try:
         entries = sorted(os.scandir(target), key=lambda e: e.name.lower())
     except PermissionError:
@@ -253,7 +254,7 @@ def browse_disk(path: str = Query("", max_length=4000)):
             st = entry.stat()
         except OSError:
             continue
-        if fsthumbs.is_protected(entry.path, entry.name, st.st_size):
+        if guard.covers(entry.path, entry.name, st.st_size):
             continue
         files.append({"name": entry.name, "path": entry.path, "size": st.st_size, "mtime": st.st_mtime, "kind": kind})
     for f in files[:2000]:
@@ -357,6 +358,9 @@ def disk_thumb(path: str = Query(..., max_length=4000), s: int = Query(384, ge=6
         if img is None:
             raise HTTPException(415, detail="No preview for this file")
         img.convert("RGB").save(out, "WEBP", quality=80)
+        if fsthumbs.is_protected(full, os.path.basename(full), st.st_size):
+            os.unlink(out)
+            raise HTTPException(404, detail="Not a media file")
     return FileResponse(out, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
 
 

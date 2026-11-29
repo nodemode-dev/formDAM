@@ -71,3 +71,29 @@ def test_deleting_a_referenced_original_forever_gives_the_file_back(client, tmp_
     assert not original.exists()
     assert client.delete(f"/api/trash/{item['id']}", headers=auth).status_code == 200
     assert sha(original) == digest and client.get("/api/media").json()["items"] == []
+
+
+def test_a_formdam_sidecar_goes_into_the_vault_with_its_original(client, tmp_path):
+    original, item, auth = referenced_library(client, tmp_path)
+    side = original.with_suffix(".xmp")
+    side.write_text('<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="FormDAM"><x exif:GPSLatitude="51,30.0N"/></x:xmpmeta>')
+    foreign = tmp_path / "outside" / "notes.xmp"
+    foreign.write_text("<x:xmpmeta/>")
+    client.post(f"/api/media/{item['id']}/hide", headers=HEADERS)
+    assert not side.exists() and foreign.exists()
+    assert client.post(f"/api/hidden/{item['id']}/unhide", headers=auth).status_code == 200
+    assert "GPSLatitude" in side.read_text()
+
+
+def test_a_failed_give_back_keeps_the_item_in_recently_deleted(client, tmp_path, monkeypatch):
+    from app.services import vaultrefs
+
+    original, item, auth = referenced_library(client, tmp_path)
+    client.post(f"/api/media/{item['id']}/trash", headers=HEADERS)
+
+    def blocked(path, taken):
+        raise OSError("the drive is not there")
+
+    monkeypatch.setattr(vaultrefs, "restore_path", blocked)
+    assert client.delete(f"/api/trash/{item['id']}", headers=auth).status_code == 409
+    assert [row["id"] for row in client.get("/api/trash", headers=auth).json()["items"]] == [item["id"]]
