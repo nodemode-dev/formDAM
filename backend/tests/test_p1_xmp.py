@@ -162,3 +162,22 @@ def test_export_with_sidecars_keeps_a_sidecar_already_in_the_folder(client, tmp_
     images = sorted(p.name for p in dest.iterdir() if p.suffix == ".jpg")
     assert len(images) == 1
     assert (dest / (os.path.splitext(images[0])[0] + ".xmp")).is_file()
+
+
+def test_disk_rating_leaves_a_sidecar_in_another_encoding_alone(client, tmp_path):
+    photo, side = disk_file(tmp_path)
+    raw = FOREIGN_SIDECAR.replace("Beach", "Plage dété").encode("latin-1")
+    side.write_bytes(raw)
+    res = client.post("/api/disk/meta", json={"paths": [str(photo)], "rating": 3}, headers=HEADERS)
+    assert res.status_code == 200 and res.json()["written"] == 0
+    assert side.read_bytes() == raw
+
+
+def test_a_sidecar_with_its_own_prefixes_does_not_change_the_next_one():
+    from app.services import xmpsvc
+
+    older = FOREIGN_SIDECAR.replace("xmlns:xmp=", "xmlns:xap=").replace("xmp:Rating", "xap:Rating")
+    first = xmpsvc.merge_packet(older, rating=4)
+    assert "xap:Rating=\"4\"" in first
+    second = xmpsvc.merge_packet(FOREIGN_SIDECAR, rating=1)
+    assert "xmp:Rating=\"1\"" in second and "xap:" not in second

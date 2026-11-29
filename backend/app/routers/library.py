@@ -288,9 +288,9 @@ def _disk_packet(path: str, rec: Dict[str, Any], body: DiskMetaIn) -> Optional[t
     if side is None:
         return xmpsvc.sidecar_for(path), xmpsvc.build_xmp(rec)
     try:
-        with open(side, "r", encoding="utf-8", errors="replace") as fh:
+        with open(side, "r", encoding="utf-8") as fh:
             current = fh.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
     if xmpsvc.owned_packet(current):
         return side, xmpsvc.build_xmp(rec)

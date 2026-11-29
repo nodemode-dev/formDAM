@@ -1,5 +1,17 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/routers/trash.py keychain_enable · wrong passkeys sent to save the passkey on the device count toward the same limit
+- refers-to: routers/trash.py keychain_enable; vault.py attempt_guard, attempt_failed, attempt_cleared; tests/test_f1_guard.py (one new test)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Saving the passkey to the device store checks it against the vault passkey first, so it answered right or wrong like vault unlock did, but without the limit on wrong passkeys. It now shares the vault's count: after 10 wrong passkeys within 5 minutes on either route, both answer 429, and a right passkey clears the count.
+### app/routers/library.py _disk_packet, app/services/xmpsvc.py merge_packet · a sidecar that is not UTF-8 is left alone, and one file's prefixes do not carry into the next
+- refers-to: routers/library.py _disk_packet; services/xmpsvc.py merge_packet; tests/test_p1_xmp.py (two new tests)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+The Disk browser read another tool's sidecar with undecodable bytes replaced, so merging a rating into a sidecar saved in another encoding would have rewritten its text with replacement characters. It now reads strictly and leaves such a sidecar as it is, not counted as written. merge_packet registers a sidecar's own namespace prefixes so they serialize under their own names; those registrations are process wide, so a sidecar that used an older prefix for a known namespace (xap for xmp) changed the prefix of every later merge. The known prefixes are registered again after each merge.
 ### app/services/native_picker.py _mac, _windows · the starting folder reaches the system dialog as data, never inside the script text
 - refers-to: services/native_picker.py SEED_ENV (new), _run, _mac, _windows; tests/test_native_picker.py (new)
 - kind: fix

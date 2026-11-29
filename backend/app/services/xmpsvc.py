@@ -287,7 +287,11 @@ def merge_packet(text: str, rating: Optional[int] = None, label: Optional[str] =
         _set_bag(desc, "dc", "subject", sorted({k.split("|")[-1] for k in merged}))
         _set_bag(desc, "lr", "hierarchicalSubject", merged)
     _set_simple(desc, "xmp", "MetadataDate", time.strftime("%Y-%m-%dT%H:%M:%S"))
-    body = ET.tostring(root, encoding="unicode")
+    try:
+        body = ET.tostring(root, encoding="unicode")
+    finally:
+        for prefix, uri in NS.items():
+            ET.register_namespace(prefix, uri)
     return '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n' + body + '\n<?xpacket end="w"?>\n'
 
 
