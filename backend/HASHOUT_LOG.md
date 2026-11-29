@@ -1,5 +1,11 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/vaultcrypt.py purge, _edit_files_in_use · deleting an item for good keeps an edit file another item points at
+- refers-to: vaultcrypt.py purge, _edit_files_in_use (new); services/syncsvc.py _fetch_edit (unchanged); tests/test_trash.py (one new test)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Edit files are named `<id>-<stamp>[-n].ext` after the id on the device that made them, and sync copies them under that same name, so on another device the name can start with the id of an unrelated item. purge removed every `edits/<id>-*` file and could take another photo's edited version with it. It now skips any file named in another item's edit_json `external.file`. The files are not renamed on arrival, because the name travels inside the synced edit record.
 ### app/routers/trash.py vault_setup, vault_unlock; app/routers/albums.py unlock_album; app/vault.py attempt_guard · the vault passkey is set only in the window, and wrong passkeys are limited
 - refers-to: routers/trash.py vault_setup, vault_unlock; routers/albums.py unlock_album; vault.py ATTEMPT_LIMIT, ATTEMPT_WINDOW, attempt_guard, attempt_failed, attempt_cleared (new); tests/test_f1_guard.py (two new tests)
 - kind: fix
