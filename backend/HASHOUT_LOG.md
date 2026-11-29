@@ -1,5 +1,11 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/services/native_picker.py _mac, _windows · the starting folder reaches the system dialog as data, never inside the script text
+- refers-to: services/native_picker.py SEED_ENV (new), _run, _mac, _windows; tests/test_native_picker.py (new)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+The Windows picker put the starting folder inside a single-quoted PowerShell string and turned away only the ASCII apostrophe, but PowerShell also reads the curly single quotes as quotes, so a folder name could end the string. The macOS picker did the same with a double-quoted AppleScript string. Windows now reads the folder from the `FORMDAM_PICK_INITIAL` environment variable of the PowerShell child (`$env:FORMDAM_PICK_INITIAL`). macOS passes the absolute folder as the script's first argument (`on run argv`, `item 1 of argv`); `system attribute` was tried and rejected because it decodes the variable as Mac Roman and mangled a name with a curly quote. Folders whose names held a quote are now offered as the starting folder too, where before they were dropped. Linux already passed it as an argument. Checked here: the macOS script compiles with osacompile and argv kept a name with curly and straight quotes unchanged. Not run on Windows.
 ### app/services/outputsvc.py _free_target · export with sidecars picks a name whose sidecar is free too
 - refers-to: services/outputsvc.py _free_target (new), export_one; tests/test_p1_xmp.py (one new test)
 - kind: fix

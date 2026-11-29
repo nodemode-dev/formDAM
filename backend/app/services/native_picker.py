@@ -16,19 +16,27 @@ class PickerUnavailable(Exception):
     pass
 
 
-def _run(cmd: List[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True)
+SEED_ENV = "FORMDAM_PICK_INITIAL"
+
+
+def _run(cmd: List[str], seed: Optional[str] = None) -> subprocess.CompletedProcess:
+    env = None
+    if seed is not None:
+        env = {**os.environ, SEED_ENV: seed}
+    return subprocess.run(cmd, capture_output=True, text=True, env=env)
 
 
 def _mac(initial: Optional[str]) -> Optional[str]:
     prompt = "Choose a folder to import into formDAM"
     script = f'POSIX path of (choose folder with prompt "{prompt}" with showing package contents)'
-    if initial and os.path.isdir(initial) and '"' not in initial:
+    cmd = ["osascript", "-e", script]
+    if initial and os.path.isdir(initial):
         script = (
             f'POSIX path of (choose folder with prompt "{prompt}" '
-            f'default location POSIX file "{initial}" with showing package contents)'
+            'default location POSIX file (item 1 of argv) with showing package contents)'
         )
-    proc = _run(["osascript", "-e", script])
+        cmd = ["osascript", "-e", "on run argv", "-e", script, "-e", "end run", os.path.abspath(initial)]
+    proc = _run(cmd)
     if proc.returncode != 0:
         if "canceled" in proc.stderr.lower() or "cancelled" in proc.stderr.lower():
             return None
@@ -38,8 +46,10 @@ def _mac(initial: Optional[str]) -> Optional[str]:
 
 def _windows(initial: Optional[str]) -> Optional[str]:
     seed = ""
-    if initial and os.path.isdir(initial) and "'" not in initial:
-        seed = f"$dialog.SelectedPath = '{initial}';"
+    value = None
+    if initial and os.path.isdir(initial):
+        value = initial
+        seed = f"$dialog.SelectedPath = $env:{SEED_ENV};"
     script = (
         "Add-Type -AssemblyName System.Windows.Forms;"
         "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog;"
@@ -49,7 +59,7 @@ def _windows(initial: Optional[str]) -> Optional[str]:
         + "if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK)"
         + " { Write-Output $dialog.SelectedPath }"
     )
-    proc = _run(["powershell", "-NoProfile", "-STA", "-Command", script])
+    proc = _run(["powershell", "-NoProfile", "-STA", "-Command", script], value)
     if proc.returncode != 0:
         raise PickerUnavailable(f"The Windows folder dialog could not open: {proc.stderr.strip() or 'unknown error'}")
     return proc.stdout.strip() or None
