@@ -161,3 +161,45 @@ def test_bad_models_do_not_stop_the_worker(client, tmp_path):
     assert found["fine.obj"]["asset"]["triangles"] == 12
     assert "note" in found["junk.glb"]["asset"] or "error" in found["junk.glb"]["asset"]
     assert found["junk.ply"]["preview_state"] == 1
+
+
+def test_model_readers_stop_at_their_caps(monkeypatch):
+    import time
+
+    import pytest
+
+    from app.services import modelres
+
+    monkeypatch.setattr(modelres, "MAX_POINTS", 1000)
+    monkeypatch.setattr(modelres, "MAX_VERTS", 1000)
+    started = time.monotonic()
+    many_points = b"ISO-10303-21;\nDATA;\n" + b"#1=CARTESIAN_POINT('',(1.,2.,3.));\n" * 200000
+    with pytest.raises(modelres.ModelError):
+        modelres.read_step(many_points)
+    with pytest.raises(modelres.ModelError):
+        modelres.read_obj(b"v 0 0 0\n" * 200000)
+    with pytest.raises(modelres.ModelError):
+        modelres.read_usd(("point3f[] points = [" + "(1, 2, 3), " * 200000 + "]\nint[] faceVertexCounts = [3]\nint[] faceVertexIndices = [0, 1, 2]").encode(), "usda")
+    assert time.monotonic() - started < 5
+    assert modelres.mesh_from_bytes(b"\x00" * (modelres.REQUEST_READ + 1), "stl") is None
+
+
+def test_gltf_accessor_bounds():
+    import pytest
+
+    from app.services import modelres
+
+    doc, binary = gltf_doc()
+    assert modelres._accessor(doc, 0, binary).shape == (8, 3)
+    interleaved = np.concatenate([CUBE_V, np.zeros((8, 1), np.float32)], axis=1).astype("<f4").tobytes()
+    strided = {**doc, "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": len(interleaved), "byteStride": 16}],
+               "buffers": [{"byteLength": len(interleaved)}]}
+    assert np.allclose(modelres._accessor(strided, 0, interleaved), CUBE_V)
+    for stride in (8, 256, 14):
+        bad = {**strided, "bufferViews": [{**strided["bufferViews"][0], "byteStride": stride}]}
+        with pytest.raises(modelres.ModelError):
+            modelres._accessor(bad, 0, interleaved)
+    for count in (0, modelres.MAX_COUNT + 1):
+        bad = {**doc, "accessors": [{**doc["accessors"][0], "count": count}, doc["accessors"][1]]}
+        with pytest.raises(modelres.ModelError):
+            modelres._accessor(bad, 0, binary)

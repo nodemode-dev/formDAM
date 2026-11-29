@@ -188,7 +188,7 @@ def media_mesh(media_id: int, request: Request):
         raise HTTPException(415, detail="Only 3D models have a mesh")
     guarded = must_not_store(row)
     mesh = None if guarded else assetstore.load_json(media_id, "mesh")
-    if mesh is None and guarded:
+    if mesh is None and guarded and (row["size"] or 0) <= modelres.REQUEST_READ:
         mesh = modelres.mesh_from_bytes(_original_bytes(row), (row["subkind"] or "").lower())
     if mesh is None:
         raise HTTPException(404, detail="No viewable mesh for this model")

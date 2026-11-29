@@ -6,6 +6,7 @@ import os
 import re
 import struct
 import zipfile
+from itertools import islice
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -21,6 +22,10 @@ MAX_READ = 512 * 1024 * 1024
 RENDER_TRIS = 40_000
 VIEWER_TRIS = 12_000
 MAX_POINTS = 200_000
+MAX_VERTS = 2_000_000
+MAX_FACES = 4_000_000
+MAX_COUNT = 5_000_000
+REQUEST_READ = 64 * 1024 * 1024
 BACKGROUND = (30, 28, 24)
 SURFACE = np.array([214, 204, 186], dtype=np.float32)
 LIGHT = np.array([0.35, 0.55, 0.76], dtype=np.float32)
@@ -84,6 +89,8 @@ def read_obj(data: bytes) -> Mesh:
         parts = raw.split()
         if not parts:
             continue
+        if len(verts) > MAX_VERTS or len(faces) > MAX_FACES:
+            raise ModelError("This model has too many vertices or faces to preview")
         if parts[0] == "v" and len(parts) >= 4:
             verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
         elif parts[0] == "f" and len(parts) >= 4:
@@ -203,15 +210,21 @@ def _accessor(doc: Dict[str, Any], index: int, binary: Optional[bytes]) -> np.nd
     data = _buffer(doc, view["buffer"], binary)
     width = WIDTHS[acc["type"]]
     dtype = np.dtype("<" + COMPONENTS[acc["componentType"]])
-    offset = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    stride = view.get("byteStride") or dtype.itemsize * width
-    count = acc["count"]
-    if offset + stride * (count - 1) + dtype.itemsize * width > len(data):
+    element = dtype.itemsize * width
+    offset = int(view.get("byteOffset", 0)) + int(acc.get("byteOffset", 0))
+    stride = int(view.get("byteStride") or element)
+    count = int(acc["count"])
+    if not 1 <= count <= MAX_COUNT:
+        raise ModelError("An accessor count is out of range")
+    if stride < element or stride > 252 or (stride != element and stride % 4):
+        raise ModelError("An accessor stride is invalid")
+    if offset < 0 or offset + stride * (count - 1) + element > len(data):
         raise ModelError("An accessor runs past its buffer")
-    if stride == dtype.itemsize * width:
+    if stride == element:
         return np.frombuffer(data, dtype=dtype, count=count * width, offset=offset).reshape(count, width)
-    rows = [np.frombuffer(data, dtype=dtype, count=width, offset=offset + i * stride) for i in range(count)]
-    return np.stack(rows)
+    raw = np.frombuffer(data, dtype=np.uint8, count=stride * (count - 1) + element, offset=offset)
+    rows = np.lib.stride_tricks.as_strided(raw, shape=(count, element), strides=(stride, 1))
+    return np.ascontiguousarray(rows).view(dtype).reshape(count, width)
 
 
 def gltf_facts(doc: Dict[str, Any]) -> Dict[str, Any]:
@@ -254,7 +267,9 @@ def read_gltf(data: bytes) -> Mesh:
 def _usda(text: str) -> Mesh:
     verts, faces, base = [], [], 0
     for points, counts, indices in zip(USDA_POINTS.findall(text), USDA_COUNTS.findall(text), USDA_INDICES.findall(text)):
-        pts = [tuple(float(v) for v in t) for t in TUPLE.findall(points)]
+        pts = [tuple(float(v) for v in m.groups()) for m in islice(TUPLE.finditer(points), MAX_VERTS + 1)]
+        if len(pts) > MAX_VERTS or len(verts) + len(pts) > MAX_VERTS or len(faces) > MAX_FACES:
+            raise ModelError("This model has too many points to preview")
         sizes = [int(v) for v in re.findall(r"-?\d+", counts)]
         idx = [int(v) for v in re.findall(r"-?\d+", indices)]
         at = 0
@@ -288,7 +303,10 @@ def read_step(data: bytes) -> Mesh:
     if b"ISO-10303-21" not in data[:200]:
         raise ModelError("Not a STEP file")
     head = {key.decode(): value.decode("latin-1", "replace").strip()[:300] for key, value in STEP_HEADER.findall(data[:20000])}
-    points = np.array([[float(x), float(y), float(z)] for x, y, z in STEP_POINT.findall(data)[:MAX_POINTS]], dtype=np.float32)
+    found = [m.groups() for m in islice(STEP_POINT.finditer(data), MAX_POINTS + 1)]
+    if len(found) > MAX_POINTS:
+        raise ModelError("This STEP file has too many points to preview")
+    points = np.array([[float(x), float(y), float(z)] for x, y, z in found], dtype=np.float32)
     unit = STEP_UNIT.search(data)
     meta = {"format": "STEP", "schema": head.get("FILE_SCHEMA", "").strip("()' "),
             "faces": data.count(b"ADVANCED_FACE"), "solids": data.count(b"MANIFOLD_SOLID_BREP"),
@@ -310,6 +328,8 @@ def read_iges(data: bytes) -> Mesh:
             continue
     points = []
     for ln, sec in zip(lines, sections):
+        if len(points) > MAX_POINTS:
+            raise ModelError("This IGES file has too many points to preview")
         if sec == "P" and ln.startswith("116,"):
             bits = ln[:64].replace(";", ",").split(",")
             try:
@@ -406,7 +426,7 @@ def viewer_mesh(mesh: Mesh) -> Dict[str, Any]:
 
 def mesh_from_bytes(data: bytes, ext: str) -> Optional[Dict[str, Any]]:
     reader = READERS.get(ext)
-    if reader is None or len(data) > MAX_READ:
+    if reader is None or len(data) > REQUEST_READ:
         return None
     try:
         mesh = reader(data, ext)
