@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from .. import jobs, libraries
 from ..config import cache_dir, library_root, originals_dir
 from ..db import ex, init_db, q, q1, setting_get, setting_set
-from ..services import classify, decode, libraryfs, thumbs
+from ..services import classify, decode, fsthumbs, libraryfs, thumbs
 
 router = APIRouter()
 
@@ -253,6 +253,8 @@ def browse_disk(path: str = Query("", max_length=4000)):
             st = entry.stat()
         except OSError:
             continue
+        if fsthumbs.is_protected(entry.path, entry.name, st.st_size):
+            continue
         files.append({"name": entry.name, "path": entry.path, "size": st.st_size, "mtime": st.st_mtime, "kind": kind})
     for f in files[:2000]:
         hit = q1("SELECT id FROM media WHERE rel_path=? OR (name=? AND size=?) LIMIT 1", (f["path"], f["name"], f["size"]))
@@ -317,6 +319,8 @@ def _media_file(path: str) -> str:
     full = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(full) or not classify.media_kind(os.path.basename(full))[0]:
         raise HTTPException(404, detail="Not a media file")
+    if fsthumbs.is_protected(full, os.path.basename(full), os.path.getsize(full)):
+        raise HTTPException(404, detail="Not a media file")
     return full
 
 
@@ -324,10 +328,10 @@ def _media_file(path: str) -> str:
 def disk_thumb(path: str = Query(..., max_length=4000), s: int = Query(384, ge=64, le=2048)):
     full = _media_file(path)
     st = os.stat(full)
-    key = hashlib.sha1(f"{full}|{st.st_mtime}|{st.st_size}|{s}".encode()).hexdigest()
-    folder = os.path.join(cache_dir(), "fsthumbs")
+    out = fsthumbs.thumb_file(full, st, s)
+    folder = os.path.dirname(out)
     os.makedirs(folder, exist_ok=True)
-    out = os.path.join(folder, f"{key}.webp")
+    key = os.path.basename(out)[:-5]
     if not os.path.isfile(out):
         kind, _ = classify.media_kind(os.path.basename(full))
         img = None

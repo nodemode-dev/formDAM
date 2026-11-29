@@ -9,6 +9,7 @@ import { type CtxEntry, openContextMenu } from "../contextmenu.js";
 import { attachMarquee } from "../marquee.js";
 import { toast } from "../toast.js";
 import { addToAlbumFlow } from "./selectbar.js";
+import { confirmVaultMove } from "./vaultmove.js";
 import { iconEl } from "../icons.js";
 import { kindIcon, kindLabel } from "../../engine/assetkinds.js";
 
@@ -357,8 +358,15 @@ export function tileFor(item: Media, context: () => number[], selectable = true,
       ...tileHooks.ctx.flatMap((fn) => fn(live)),
       { label: "Download", icon: "download", action: () => { const a = h("a", { href: fileUrl(item.id), download: live.name }); a.click(); } },
       "sep",
-      { label: "Hide", icon: "eyeOff", action: async () => { await api(`/media/${item.id}/hide`, { method: "POST" }); dropFromCaches(item.id); toast("Hidden"); } },
-      { label: "Move to Trash", icon: "trash", danger: true, action: () => void trashMedia(item.id) },
+      { label: "Hide", icon: "eyeOff", action: async () => {
+        if (!(await confirmVaultMove([item.id], "Hiding"))) return;
+        await api(`/media/${item.id}/hide`, { method: "POST" });
+        dropFromCaches(item.id);
+        toast("Hidden");
+      } },
+      { label: "Move to Trash", icon: "trash", danger: true, action: async () => {
+        if (await confirmVaultMove([item.id], "Deleting")) await trashMedia(item.id);
+      } },
     ]);
   });
   if (item.kind === "audio") tile.append(h("span", { class: "kind-mark", title: "Audio" }, iconEl("audio")));

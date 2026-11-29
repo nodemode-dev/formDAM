@@ -1,5 +1,18 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### vaultcrypt.py, services/vaultrefs.py, services/fsthumbs.py, routers/library.py, routers/trash.py · referenced originals go into the vault
+- refers-to: vaultcrypt _referenced, _protect, _unprotect, release_original; services/vaultrefs (new) sealed_matches, remove_original, restore_path, OriginalKept; services/fsthumbs (new) folder, thumb_file, forget, owner, is_protected; routers/library.py browse_disk, _media_file, disk_thumb; routers/trash.py _purge_row; tests/test_vault_referenced.py
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+Owner decision 2026-11-29. A referenced original (catalogued in place, outside the library folder) that became hidden, deleted or private used to be copied into the library, and that copy was sealed and removed, while the file in its own folder stayed in plain form. Now the file itself is sealed: it is encrypted into the vault exactly as a library original is (same content key, chunks and sealing to the vault or album key), the encrypted copy is decrypted again and its SHA-256 and size compared with the file on disk, and only then is the plain file removed from its folder. If the comparison fails the blob is deleted and nothing is removed; if the removal fails (a read-only volume, a file in use) the vault row and blob are rolled back and the plain file stays. Either way the item is not vaulted, the flag stays set and the sweeper tries again later. vault_items.home_rel keeps the absolute path, and media.referenced stays 1.
+
+Restoring (unhide, restore from Recently Deleted, leaving a private album) writes the file back to that path when it is free and no other item claims it, recreating its folder if needed; otherwise beside it as "name (restored).ext", then "(restored 2)" and so on, and the item points there. Delete forever of a referenced item gives the file back the same way before the vault copy is dropped, keeping the rule that formDAM never deletes a file it was only pointed at (test_referenced_original_survives_delete_forever); when the vault key is not open (the automatic expiry of Recently Deleted runs locked) the item stays in Recently Deleted until the next unlocked purge.
+
+The Disk browser respects the vault. A file whose catalogue row (by path, by the library-relative path for files inside the library, or by name and size) is protected is left out of /disk/browse, and /disk/thumb, /disk/file and /disk/meta answer 404 for it, which covers a protected item whose plain file is still there because sealing did not finish. Its cached Disk thumbnails are deleted when it is sealed: fsthumbs names now start with a hash of the path so they can be found, and thumbnails cached under the old names are dropped at the first seal.
+
+Not handled: items sealed before this change. Their in-place originals were copied into the library and the catalogue forgot the outside path, so those files are still in plain form where they were added and nothing here can find them.
+
 ### services/pdfcopy.py · Type 3 glyphs, indexed colour tables, nothing from the source reused
 - refers-to: pdfcopy Copier.glyphs, Copier.indexed, fresh, _child_role; tests/test_formats_extra.py type3_font, indexed_image and their tests
 - kind: fix

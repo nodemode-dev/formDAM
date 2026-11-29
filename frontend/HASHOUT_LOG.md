@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/vaultmove.ts · confirm before an in-place original moves into the vault
+- refers-to: vaultmove.ts (new) referencedCount, vaultMoveText, confirmVaultMove; selectbar.ts Hide, Delete, Add to Album (private); grid.ts context Hide and Move to Trash; viewer.ts Hide and Delete; dedup.ts Keep this one and Trash; tests/vaultmove.test.ts
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+Hiding, deleting or adding to a private album an item that was added in place now moves its original file into the vault (backend HASHOUT, same date). Before any of those actions, when at least one of the items is referenced, a dialog says how many original files live outside the library, that they will be encrypted, checked and then removed from their folders, and that restoring puts them back or beside their old place under a new name. Cancel or closing the dialog does nothing. Items that all live in the library get no dialog, so the usual one-click hide and delete are unchanged.
+
 ### ui/components/notices.ts · Third-party notices in Settings
 - refers-to: notices.ts (new) thirdPartyNotices; settings.ts App pane, Licences and notices; styles/app.css .settings-notices-text
 - kind: feat

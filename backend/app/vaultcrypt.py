@@ -400,14 +400,14 @@ def _flag_webcache() -> None:
         pass
 
 
+def _referenced(row) -> bool:
+    return "referenced" in row.keys() and bool(row["referenced"])
+
+
 def _protect(row, home: str) -> None:
-    from .services import libraryfs, thumbs
+    from .services import fsthumbs, libraryfs, thumbs, vaultrefs
 
     media_id = row["id"]
-    if "referenced" in row.keys() and row["referenced"]:
-        row = libraryfs.consolidate(media_id)
-        if row is None:
-            return
     src = libraryfs.abs_path(row["rel_path"])
     if not os.path.isfile(src):
         return
@@ -421,6 +421,9 @@ def _protect(row, home: str) -> None:
         if made and os.path.isfile(made):
             _encrypt_file(made, _blob(blob, ".p384" if "_ph." in made or "_card_" in made else ".t384"), ck)
     _encrypt_file(src, _blob(blob), ck)
+    if _referenced(row) and not vaultrefs.sealed_matches(Sealed(_blob(blob), ck), src):
+        _drop(blob)
+        raise vaultrefs.OriginalKept("the protected copy of a referenced original did not match it")
     meta = json.dumps({"ocr": row["ocr_text"], "face_state": row["face_state"]}).encode()
     nonce = os.urandom(12)
     ex(
@@ -428,8 +431,17 @@ def _protect(row, home: str) -> None:
         (media_id, blob, _seal(ck, _home_pub(home)), home, row["rel_path"],
          _b64(nonce + AESGCM(ck).encrypt(nonce, meta, META_LABEL)), time.time()),
     )
+    if _referenced(row):
+        try:
+            vaultrefs.remove_original(src)
+        except vaultrefs.OriginalKept:
+            ex("DELETE FROM vault_items WHERE media_id=?", (media_id,))
+            _drop(blob)
+            raise
+    else:
+        _unlink(src)
     ex("UPDATE media SET ocr_text='', face_state=CASE WHEN face_state=0 THEN 2 ELSE face_state END WHERE id=?", (media_id,))
-    _unlink(src)
+    fsthumbs.forget(src)
     _scrub(media_id)
     _flag_webcache()
 
@@ -451,7 +463,15 @@ def _unprotect(row, item) -> None:
     ck = _open_ck(item)
     rel = item["home_rel"]
     dest = libraryfs.abs_path(rel)
-    if os.path.exists(dest) or q1("SELECT id FROM media WHERE rel_path=? AND id<>?", (rel, media_id)):
+
+    def taken(path: str) -> bool:
+        return q1("SELECT id FROM media WHERE rel_path=? AND id<>?", (path, media_id)) is not None
+
+    if _referenced(row) and os.path.isabs(rel):
+        from .services import vaultrefs
+
+        dest = rel = vaultrefs.restore_path(rel, taken)
+    elif os.path.exists(dest) or taken(rel):
         dest = libraryfs._dest_for(row["created_ts"], os.path.basename(rel))
         rel = os.path.relpath(dest, libraryfs.abs_path(""))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -520,6 +540,23 @@ def reconcile(media_id: int) -> bool:
             if companion is not None:
                 ok = _settle(companion) and ok
     return ok
+
+
+def release_original(media_id: int) -> bool:
+    from .services import vaultrefs
+
+    with _op:
+        item, row = _item(media_id), q1("SELECT * FROM media WHERE id=?", (media_id,))
+        if item is None or row is None or not _referenced(row) or not os.path.isabs(item["home_rel"]):
+            return True
+        try:
+            ck = _open_ck(item)
+        except Locked:
+            return False
+        dest = vaultrefs.restore_path(item["home_rel"], lambda path: False)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        Sealed(_blob(item["blob"]), ck).write_to(dest)
+        return True
 
 
 def purge(media_id: int) -> None:

@@ -9,6 +9,7 @@ import type { Media } from "../../engine/types.js";
 import { h } from "../dom.js";
 import { iconEl, iconInto } from "../icons.js";
 import { toast } from "../toast.js";
+import { confirmVaultMove } from "./vaultmove.js";
 
 let filmIds: number[] | null = null;
 let filmTrack: HTMLElement | null = null;
@@ -363,7 +364,7 @@ export function mountViewer(host: HTMLElement): void {
     const hideBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Hide" }, iconEl("eyeOff"));
     hideBtn.addEventListener("click", async () => {
       const id = currentId();
-      if (id === null) return;
+      if (id === null || !(await confirmVaultMove([id], "Hiding"))) return;
       await api(`/media/${id}/hide`, { method: "POST" });
       dropFromCaches(id);
       toast("Hidden. Find it under Utilities, behind the vault passkey.");
@@ -372,7 +373,7 @@ export function mountViewer(host: HTMLElement): void {
     const trashBtn = h("button", { class: "icon-btn danger", type: "button", "aria-label": "Move to Recently Deleted" }, iconEl("trash"));
     trashBtn.addEventListener("click", async () => {
       const id = currentId();
-      if (id === null) return;
+      if (id === null || !(await confirmVaultMove([id], "Deleting"))) return;
       await trashMedia(id);
       toast("Moved to Recently Deleted");
       dropCurrentAndContinue(id);

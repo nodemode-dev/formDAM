@@ -234,6 +234,8 @@ def _purge_row(row) -> bool:
             os.unlink(path)
         except OSError:
             return False
+    if not vaultcrypt.release_original(row["id"]):
+        return False
     vaultcrypt.purge(row["id"])
     companion = q1("SELECT * FROM media WHERE live_of=?", (row["id"],)) if "live_of" in keys else None
     ex("DELETE FROM faces WHERE media_id=?", (row["id"],))
