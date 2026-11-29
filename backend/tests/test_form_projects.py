@@ -210,3 +210,20 @@ def test_export_and_share_projects_as_originals(client, tmp_path):
     shared = gallerysvc.download_path({"include_location": 0}, media_id)
     assert shared.endswith(".fcad") and zipfile.is_zipfile(shared)
     assert gallerysvc.download_path({"include_location": 1}, media_id).endswith("kit.fcad")
+
+
+def test_media_kinds_count_as_previewed(client, tmp_path):
+    from tests.test_audio_import import write_wav
+
+    src = tmp_path / "src"
+    os.makedirs(src)
+    Image.new("RGB", (20, 20), (9, 9, 9)).save(src / "photo.png")
+    write_wav(src / "take.wav")
+    zip_project(src / "plan.fcad", {"pages": 1})
+    import_dir(client, src)
+    states = {i["name"]: i["preview_state"] for i in client.get("/api/media").json()["items"]}
+    assert states["photo.png"] == 1 and states["take.wav"] == 1
+    settle(client)
+    spec = {"rules": [{"field": "flag", "value": "has_preview"}]}
+    names = {m["name"] for m in client.get("/api/browse", params={"spec": json.dumps(spec)}).json()["items"]}
+    assert names == {"photo.png", "take.wav", "plan.fcad"}

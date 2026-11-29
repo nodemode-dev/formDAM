@@ -129,6 +129,7 @@ def import_one(path: str, move: bool = False, reference: bool = False,
     )
     if reference:
         ex("UPDATE media SET referenced=1 WHERE id=?", (media_id,))
+    ex("UPDATE media SET preview_state=? WHERE id=?", (0 if classify.is_file_kind(kind) else 1, media_id))
     if kind not in classify.VISUAL_KINDS or classify.is_camera_raw_video(name):
         ex("UPDATE media SET face_state=2, clip_state=2, ocr_text='' WHERE id=?", (media_id,))
     if classify.is_camera_raw_video(name):
