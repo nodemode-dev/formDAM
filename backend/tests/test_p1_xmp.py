@@ -144,3 +144,21 @@ def test_disk_rating_writes_a_new_sidecar_when_none_exists(client, tmp_path):
     res = client.post("/api/disk/meta", json={"paths": [str(photo)], "rating": 4}, headers=HEADERS)
     assert res.status_code == 200 and res.json()["written"] == 1
     assert xmpsvc.parse_xmp(side.read_text(encoding="utf-8"))["rating"] == 4
+
+
+def test_export_with_sidecars_keeps_a_sidecar_already_in_the_folder(client, tmp_path):
+    src = tmp_path / "src"
+    src.mkdir()
+    pattern(96, 64).save(src / "one.jpg", "JPEG")
+    import_dir(client, src)
+    media_id = client.get("/api/media").json()["items"][0]["id"]
+    dest = tmp_path / "out"
+    dest.mkdir()
+    (dest / "one.xmp").write_text("existing sidecar", encoding="utf-8")
+    res = client.post("/api/export", json={"ids": [media_id], "dest": str(dest), "options": {"sidecar": True}}, headers=HEADERS)
+    assert res.status_code == 202
+    assert wait_job(client, res.json()["job_id"])["phase"] == "done"
+    assert (dest / "one.xmp").read_text(encoding="utf-8") == "existing sidecar"
+    images = sorted(p.name for p in dest.iterdir() if p.suffix == ".jpg")
+    assert len(images) == 1
+    assert (dest / (os.path.splitext(images[0])[0] + ".xmp")).is_file()

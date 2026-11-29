@@ -1,5 +1,11 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/services/outputsvc.py _free_target · export with sidecars picks a name whose sidecar is free too
+- refers-to: services/outputsvc.py _free_target (new), export_one; tests/test_p1_xmp.py (one new test)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Only the exported image's name was made unique, so `<stem>.xmp` could replace a sidecar already in the destination folder (exporting beside the originals), and the two halves of a RAW and JPEG pair wrote the same sidecar. With the sidecar option on, a candidate name is used only when neither the image nor its `.xmp` exists or was taken earlier in the same export; the next free `-1`, `-2` name is used otherwise, and both names are recorded as taken. With the option off, naming is as before.
 ### app/vaultcrypt.py purge, _edit_files_in_use · deleting an item for good keeps an edit file another item points at
 - refers-to: vaultcrypt.py purge, _edit_files_in_use (new); services/syncsvc.py _fetch_edit (unchanged); tests/test_trash.py (one new test)
 - kind: fix
