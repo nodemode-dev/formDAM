@@ -7,6 +7,7 @@ FOREIGN_BOMS = (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x0
 DECLARED = re.compile(rb"^\s*<\?xml[^>]*\bencoding\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 UTF8_NAMES = {b"utf-8", b"utf8"}
 CHUNK = 1 << 16
+TEXT_CAP = 8192
 
 
 class UnsafeXml(ValueError):
@@ -18,6 +19,8 @@ class Node:
     tag: str
     attrs: Dict[str, str] = field(default_factory=dict)
     text: str = ""
+    parts: List[str] = field(default_factory=list, repr=False)
+    kept: int = 0
 
     def get(self, key: str, default=None):
         return self.attrs.get(key, default)
@@ -39,6 +42,7 @@ def _refuse(*_args) -> None:
 
 def _parser(events: List[Tuple[str, Node]]):
     parser = expat.ParserCreate(encoding="utf-8")
+    parser.buffer_text = True
     stack: List[Node] = []
     parser.StartDoctypeDeclHandler = _refuse
     parser.EntityDeclHandler = _refuse
@@ -52,11 +56,19 @@ def _parser(events: List[Tuple[str, Node]]):
         events.append(("start", node))
 
     def end(name: str) -> None:
-        events.append(("end", stack.pop() if stack else Node(name)))
+        node = stack.pop() if stack else Node(name)
+        node.text = "".join(node.parts)
+        node.parts = []
+        events.append(("end", node))
 
     def chars(text: str) -> None:
-        if stack:
-            stack[-1].text += text
+        if not stack:
+            return
+        node = stack[-1]
+        room = TEXT_CAP - node.kept
+        if room > 0:
+            node.parts.append(text[:room])
+            node.kept += min(len(text), room)
 
     parser.StartElementHandler = start
     parser.EndElementHandler = end

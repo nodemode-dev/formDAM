@@ -209,3 +209,15 @@ def test_xml_with_other_encodings_or_dtds_is_not_read(tmp_path):
                  "xl/worksheets/sheet1.xml": '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'})
     found = docres.xlsx(str(path), {"name": "wide.xlsx"})
     assert "boom" not in (found.text or "")
+
+
+def test_xml_text_is_gathered_once_and_capped():
+    import time
+
+    from app.services import safexml
+
+    body = b"<sst><si><t>" + b"a&amp;" * 400000 + b"</t></si></sst>"
+    started = time.monotonic()
+    ends = [node for event, node in safexml.events(body) if event == "end" and node.tag == "t"]
+    assert time.monotonic() - started < 5
+    assert len(ends) == 1 and len(ends[0].text) == safexml.TEXT_CAP and ends[0].text.startswith("a&a&")
