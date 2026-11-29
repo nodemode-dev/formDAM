@@ -10,7 +10,7 @@ from ..config import trash_retention_days
 from ..db import ex, media_dict, q, q1
 from ..security import shell_allowed, window_allowed
 from ..services import libraryfs
-from ..vault import issue_token, set_vault, vault_hash, verify_passkey
+from ..vault import attempt_cleared, attempt_failed, attempt_guard, issue_token, set_vault, vault_hash, verify_passkey
 from .guard import require_vault
 
 router = APIRouter()
@@ -26,7 +26,9 @@ def vault_status():
 
 
 @router.post("/vault/setup")
-def vault_setup(body: PasskeyIn):
+def vault_setup(body: PasskeyIn, request: Request):
+    if not (window_allowed(request) or shell_allowed(request)):
+        raise HTTPException(403, detail="The vault passkey can only be set in the formDAM window")
     if vault_hash() is not None:
         raise HTTPException(409, detail="Vault passkey already set")
     set_vault(body.passkey)
@@ -40,8 +42,11 @@ def vault_unlock(body: PasskeyIn):
     stored = vault_hash()
     if stored is None:
         raise HTTPException(409, detail="Vault passkey not set yet")
+    attempt_guard("vault")
     if not verify_passkey(body.passkey, stored):
+        attempt_failed("vault")
         raise HTTPException(401, detail="Wrong passkey")
+    attempt_cleared("vault")
     from .. import vaultcrypt
     if not vaultcrypt.unlock_vault(body.passkey):
         raise HTTPException(500, detail="The vault key could not be opened with this passkey")

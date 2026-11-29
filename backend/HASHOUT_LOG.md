@@ -1,5 +1,11 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/routers/trash.py vault_setup, vault_unlock; app/routers/albums.py unlock_album; app/vault.py attempt_guard · the vault passkey is set only in the window, and wrong passkeys are limited
+- refers-to: routers/trash.py vault_setup, vault_unlock; routers/albums.py unlock_album; vault.py ATTEMPT_LIMIT, ATTEMPT_WINDOW, attempt_guard, attempt_failed, attempt_cleared (new); tests/test_f1_guard.py (two new tests)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Choosing the vault passkey decides who can open Hidden and Recently Deleted, so it is now a window or desktop shell action, the same rule device unlock already had; an automation token gets 403. Unlocking with a passkey still works for automation. After 10 wrong passkeys within 5 minutes, for the vault or for one album with its own passkey, the engine answers 429 until the oldest failure is 5 minutes old; a right passkey clears the count. The count lives in the engine process and starts empty at each launch.
 ### app/routers/library.py disk_meta, app/services/xmpsvc.py merge_packet · a rating from the Disk browser keeps the rest of a sidecar written by another tool
 - refers-to: routers/library.py _disk_packet (new), disk_meta; services/xmpsvc.py owned_packet, merge_packet (new), write_sidecar; tests/test_p1_xmp.py (three new tests)
 - kind: fix

@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..db import ex, media_dict, now, q, q1
-from ..vault import check_token, hash_passkey, issue_token, vault_hash, verify_passkey
+from ..vault import attempt_cleared, attempt_failed, attempt_guard, check_token, hash_passkey, issue_token, vault_hash, verify_passkey
 from .guard import token_of
 
 router = APIRouter()
@@ -94,8 +94,12 @@ def unlock_album(album_id: int, body: UnlockIn):
     if not album["is_private"]:
         raise HTTPException(422, detail="Album is not private")
     stored = album["passkey_hash"] or vault_hash()
+    key = f"album:{album_id}" if album["passkey_hash"] else "vault"
+    attempt_guard(key)
     if stored is None or not verify_passkey(body.passkey, stored):
+        attempt_failed(key)
         raise HTTPException(401, detail="Wrong passkey")
+    attempt_cleared(key)
     from .. import vaultcrypt
     if album["passkey_hash"]:
         opened = vaultcrypt.unlock_album(album_id, body.passkey)

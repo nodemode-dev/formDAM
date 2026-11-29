@@ -154,3 +154,35 @@ def test_automation_token_works_only_while_on(client, anon):
     client.put("/api/system/automation", json={"enabled": False}, headers=HEADERS)
     forget_automation()
     assert anon.get("/api/summary", headers={"x-dam-automation": token}).status_code == 403
+
+
+def automation_token(client):
+    from app.security import forget_automation
+
+    on = client.put("/api/system/automation", json={"enabled": True}, headers=HEADERS)
+    assert on.status_code == 200
+    forget_automation()
+    return on.json()["token"]
+
+
+def test_an_automation_token_cannot_set_the_vault_passkey(client, anon):
+    from app.vault import vault_hash
+
+    token = automation_token(client)
+    res = anon.post("/api/vault/setup", json={"passkey": "chosen-elsewhere"}, headers={"x-dam-automation": token, **HEADERS})
+    assert res.status_code == 403
+    assert vault_hash() is None
+    assert client.post("/api/vault/setup", json={"passkey": "the-owners-key"}, headers=HEADERS).status_code == 200
+
+
+def test_repeated_wrong_vault_passkeys_are_slowed_down(client):
+    from app import vault
+
+    vault.attempt_cleared("vault")
+    assert client.post("/api/vault/setup", json={"passkey": "right-key"}, headers=HEADERS).status_code == 200
+    codes = [client.post("/api/vault/unlock", json={"passkey": f"wrong-{i}"}, headers=HEADERS).status_code
+             for i in range(vault.ATTEMPT_LIMIT)]
+    assert codes == [401] * vault.ATTEMPT_LIMIT
+    assert client.post("/api/vault/unlock", json={"passkey": "right-key"}, headers=HEADERS).status_code == 429
+    vault.attempt_cleared("vault")
+    assert client.post("/api/vault/unlock", json={"passkey": "right-key"}, headers=HEADERS).status_code == 200
