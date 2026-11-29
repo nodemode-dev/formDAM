@@ -359,26 +359,25 @@ def pdf_bytes(xmp: bytes) -> bytes:
             + b" >>\nstream\n" + packed + b"\nendstream\nendobj\ntrailer << >>\n%%EOF\n")
 
 
-def test_pdf_metadata_streams_are_inflated_and_checked(tmp_path):
+def test_pdfs_never_leave_with_location_stripped(tmp_path):
     from app.services import filestrip
 
-    clean = pdf_bytes(b'<x:xmpmeta><rdf:Description dc:title="Plan"/></x:xmpmeta>')
-    assert filestrip.clean_member("plan.pdf", clean) == clean
-    located = pdf_bytes(b'<rdf:Description exif:GPSLatitude="51,30.0N"/>')
-    assert b"GPSLatitude" not in located
-    with pytest.raises(filestrip.LocationRemains):
-        filestrip.clean_member("plan.pdf", located)
-    with pytest.raises(filestrip.LocationRemains):
-        filestrip.strip_file({"kind": "document", "lat": None, "name": "plan.pdf"}, located, str(tmp_path / "p.pdf"))
     plain = b"%PDF-1.4\n1 0 obj << /Length 5 >>\nstream\nhello\nendstream\nendobj\n%%EOF\n"
-    assert filestrip.clean_member("a.pdf", plain) == plain
-    for bad in (plain.replace(b"/Length 5", b"/Filter /LZWDecode /Length 5"),
-                plain.replace(b"/Length 5", b"/Filter /FlateDecode /Length 5"),
-                plain.replace(b"/Length 5", b"/Filter [/ASCII85Decode /FlateDecode] /Length 5"),
-                plain.replace(b"%%EOF", b"trailer << /Encrypt 9 0 R >>\n%%EOF")):
+    variants = (
+        plain,
+        plain.replace(b"/Length 5", b"/Filter /Flate#44ecode /Length 5"),
+        plain.replace(b"/Length 5", b"/Filter 2 0 R /Length 5"),
+        plain.replace(b"%%EOF", b"trailer<</Encrypt 9 0 R>>\n%%EOF"),
+        pdf_bytes(b"<x/>"),
+    )
+    for data in variants:
         with pytest.raises(filestrip.LocationRemains):
-            filestrip.clean_member("a.pdf", bad)
-
+            filestrip.clean_member("a.pdf", data)
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.strip_file({"kind": "document", "lat": None, "name": "a.pdf"}, data, str(tmp_path / "a.pdf"))
+        assert not os.path.exists(tmp_path / "a.pdf")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("inside.bin", plain)
 
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
     from app.services import filestrip, gallerysvc

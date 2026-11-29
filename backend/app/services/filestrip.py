@@ -16,8 +16,6 @@ TEXT_MEMBERS = {".json", ".xml", ".rels", ".txt", ".md", ".csv", ".tsv", ".srt",
 ARCHIVE_MEMBERS = {".zip", ".lottie", ".formpkg"}
 FONT_MEMBERS = {".ttf", ".otf", ".woff", ".woff2"}
 NAMED_BINARY = {".ase"}
-PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\n?endstream", re.DOTALL)
-PDF_STREAM_CAP = 256 * 1024 * 1024
 MAX_DEPTH = zipsafe.MAX_DEPTH
 XMP_GPS_VALUE = re.compile(rb"GPS(?:Dest)?(?:Latitude|Longitude)[\"']?\s*(?:=\s*[\"']\s*[^\"'\s]|>\s*[^<\s]|:\s*[\"']?\s*[^\"'\s,}\]])",
                            re.IGNORECASE)
@@ -143,9 +141,7 @@ def clean_member(name: str, data: bytes, depth: int = 0, budget: Optional[zipsaf
             raise LocationRemains(f"{name} still carries a location")
         return clean
     if ext == ".pdf" or data[:5] == b"%PDF-":
-        if pdf_located(data):
-            raise LocationRemains(f"location could not be ruled out in {name}")
-        return data
+        raise LocationRemains(f"{name}: formDAM cannot remove location data from a PDF, so it leaves only with its location kept")
     if ext in FONT_MEMBERS:
         if text_located(_font_tables(data)):
             raise LocationRemains(f"{name} still carries a location")
@@ -181,55 +177,6 @@ def _font_tables(data: bytes) -> bytes:
         return out.getvalue()
     except Exception as exc:
         raise LocationRemains("a font's tables could not be read") from exc
-
-
-PDF_FILTER = re.compile(rb"/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+)")
-PDF_ENCRYPT = re.compile(rb"/Encrypt\s")
-
-
-def _pdf_filters(head: bytes) -> List[bytes]:
-    start = head.rfind(b" obj")
-    found = PDF_FILTER.search(head[start if start >= 0 else 0:])
-    if not found:
-        return []
-    return re.findall(rb"/([A-Za-z0-9]+)", found.group(1))
-
-
-def _inflate(body: bytes, budget: int) -> bytes:
-    import zlib
-
-    inflater = zlib.decompressobj()
-    try:
-        plain = inflater.decompress(body, budget + 1)
-    except zlib.error as exc:
-        raise LocationRemains("a PDF stream could not be decoded") from exc
-    if len(plain) > budget or inflater.unconsumed_tail:
-        raise LocationRemains("a PDF stream expands past the size limit")
-    if not inflater.eof:
-        raise LocationRemains("a PDF stream ends early")
-    return plain
-
-
-def pdf_located(data: bytes) -> bool:
-    if PDF_ENCRYPT.search(data):
-        raise LocationRemains("an encrypted PDF cannot be checked for a location")
-    if text_located(data):
-        return True
-    budget = PDF_STREAM_CAP
-    for match in PDF_STREAM.finditer(data):
-        body = match.group(1)
-        filters = _pdf_filters(data[max(0, match.start() - 4096):match.start()])
-        if filters == [b"DCTDecode"]:
-            if raster_located(body) is not False:
-                return True
-            continue
-        if filters not in ([], [b"FlateDecode"], [b"Fl"]):
-            raise LocationRemains("a PDF stream uses an encoding formDAM cannot check")
-        plain = _inflate(body, budget) if filters else body
-        budget -= len(plain)
-        if text_located(plain) or (plain[:2] == b"\xff\xd8" and raster_located(plain) is not False):
-            return True
-    return False
 
 
 def _strip_archive(source: Any, target: Any, depth: int, budget: zipsafe.Budget) -> None:
