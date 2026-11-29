@@ -141,7 +141,9 @@ def clean_member(name: str, data: bytes, depth: int = 0, budget: Optional[zipsaf
             raise LocationRemains(f"{name} still carries a location")
         return clean
     if ext == ".pdf" or data[:5] == b"%PDF-":
-        raise LocationRemains(f"{name}: formDAM cannot remove location data from a PDF, so it leaves only with its location kept")
+        from . import pdfstrip
+
+        return pdfstrip.clean_pdf(name, data, depth)
     if ext in FONT_MEMBERS:
         if text_located(_font_tables(data)):
             raise LocationRemains(f"{name} still carries a location")
@@ -221,10 +223,12 @@ def strip_file(row, src: Source, dest: str) -> None:
         with open(dest, "wb") as handle:
             handle.write(clean)
         found = gpsscrub.has_gps(dest)
-        raster = os.path.splitext(name)[1].lower() in RASTER_MEMBERS
+        ext = os.path.splitext(name)[1].lower()
+        raster = ext in RASTER_MEMBERS
+        verified = clean[:5] == b"%PDF-" and ext not in TEXT_MEMBERS
         if found is True:
             raise LocationRemains("location could not be removed from this file")
-        if row["lat"] is not None and not (raster and found is False and raster_located(clean) is False):
+        if row["lat"] is not None and not verified and not (raster and found is False and raster_located(clean) is False):
             raise LocationRemains("this item has a location and the file cannot be shown to be free of it")
     except (LocationRemains, zipfile.BadZipFile, OSError):
         if os.path.exists(dest):

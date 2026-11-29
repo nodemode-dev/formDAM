@@ -351,33 +351,81 @@ def test_file_kinds_fail_closed_on_location(tmp_path):
     assert filestrip.clean_member("p.fdec", b'{"manifest": {"title": "x"}}').startswith(b"{")
 
 
-def pdf_bytes(xmp: bytes) -> bytes:
-    import zlib
+def located_pdf(tmp_path, encrypt=False):
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, NumberObject, StreamObject
 
-    packed = zlib.compress(xmp)
-    return (b"%PDF-1.7\n1 0 obj << /Type /Metadata /Filter /FlateDecode /Length " + str(len(packed)).encode()
-            + b" >>\nstream\n" + packed + b"\nendstream\nendobj\ntrailer << >>\n%%EOF\n")
+    jpeg = located_jpeg(tmp_path / "inside.jpg").read_bytes()
+    writer = PdfWriter()
+    page = writer.add_blank_page(200, 200)
+    xmp = DecodedStreamObject()
+    xmp.set_data(b'<x:xmpmeta><rdf:Description exif:GPSLatitude="51,30.0N" exif:GPSLongitude="0,7.0W"/></x:xmpmeta>')
+    xmp.update({NameObject("/Type"): NameObject("/Metadata"), NameObject("/Subtype"): NameObject("/XML")})
+    xmp_ref = writer._add_object(xmp)
+    image = StreamObject()
+    image._data = jpeg
+    image.update({NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Image"),
+                  NameObject("/Width"): NumberObject(32), NameObject("/Height"): NumberObject(32),
+                  NameObject("/ColorSpace"): NameObject("/DeviceRGB"), NameObject("/BitsPerComponent"): NumberObject(8),
+                  NameObject("/Filter"): NameObject("/DCTDecode"), NameObject("/Metadata"): xmp_ref})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): writer._add_object(image)})})
+    content = DecodedStreamObject()
+    content.set_data(b"q 200 0 0 200 0 0 cm /Im0 Do Q")
+    page[NameObject("/Contents")] = writer._add_object(content)
+    page[NameObject("/Annots")] = ArrayObject()
+    writer.root_object[NameObject("/Metadata")] = xmp_ref
+    writer.add_metadata({"/Title": "Harbour", "/GPSLatitude": "51.5"})
+    if encrypt:
+        writer.encrypt("secret")
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
 
 
-def test_pdfs_never_leave_with_location_stripped(tmp_path):
+def test_pdf_clean_copy_drops_xmp_info_and_embedded_jpeg_location(tmp_path):
+    from pypdf import PdfReader
+
     from app.services import filestrip
 
-    plain = b"%PDF-1.4\n1 0 obj << /Length 5 >>\nstream\nhello\nendstream\nendobj\n%%EOF\n"
-    variants = (
-        plain,
-        plain.replace(b"/Length 5", b"/Filter /Flate#44ecode /Length 5"),
-        plain.replace(b"/Length 5", b"/Filter 2 0 R /Length 5"),
-        plain.replace(b"%%EOF", b"trailer<</Encrypt 9 0 R>>\n%%EOF"),
-        pdf_bytes(b"<x/>"),
-    )
-    for data in variants:
-        with pytest.raises(filestrip.LocationRemains):
-            filestrip.clean_member("a.pdf", data)
-        with pytest.raises(filestrip.LocationRemains):
-            filestrip.strip_file({"kind": "document", "lat": None, "name": "a.pdf"}, data, str(tmp_path / "a.pdf"))
-        assert not os.path.exists(tmp_path / "a.pdf")
+    data = located_pdf(tmp_path)
+    assert b"GPSLatitude" in data and b"Exif" in data
+    dest = tmp_path / "clean.pdf"
+    filestrip.strip_file({"kind": "document", "lat": 51.5, "name": "plan.pdf"}, data, str(dest))
+    clean = dest.read_bytes()
+    assert b"GPS" not in clean and b"Exif" not in clean
+    reader = PdfReader(io.BytesIO(clean))
+    assert len(reader.pages) == 1 and "/Metadata" not in reader.trailer["/Root"] and not reader.metadata
+    image = reader.pages[0]["/Resources"]["/XObject"]["/Im0"].get_object()
+    assert "/Metadata" not in image and filestrip.raster_located(image._data) is False
+    assert Image.open(io.BytesIO(image._data)).size == (32, 32)
+
+
+def test_plain_pdfs_come_out_whole_and_broken_ones_are_refused(tmp_path):
+    from pypdf import PdfReader
+
+    from app.services import filestrip
+    from tests.test_documents import pdf_with_text
+
+    plain = pdf_with_text(tmp_path / "plan.pdf", ["Harbour wall", "Second page"]).read_bytes()
+    clean = filestrip.clean_member("plan.pdf", plain)
+    reader = PdfReader(io.BytesIO(clean))
+    assert [page.extract_text() for page in reader.pages] == ["Harbour wall", "Second page"]
+    titled = plain.replace(b"/Title (Harbour Plan)", b"/Title (exif:GPSLatitude=\"51,3N\")")
+    assert b"GPSLatitude" not in filestrip.clean_member("plan.pdf", titled)
     with pytest.raises(filestrip.LocationRemains):
-        filestrip.clean_member("inside.bin", plain)
+        filestrip.clean_member("plan.pdf", b"%PDF-1.4\nnot a pdf at all")
+
+
+def test_encrypted_pdfs_are_refused(tmp_path):
+    from app.services import filestrip
+
+    data = located_pdf(tmp_path, encrypt=True)
+    dest = tmp_path / "locked.pdf"
+    for lat in (None, 51.5):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.strip_file({"kind": "document", "lat": lat, "name": "locked.pdf"}, data, str(dest))
+        assert not dest.exists()
+
 
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
     from app.services import filestrip, gallerysvc
