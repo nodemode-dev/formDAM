@@ -12,8 +12,8 @@ class PaletteError(ValueError):
     pass
 
 
-def _lab_to_rgb(l: float, a: float, b: float) -> Tuple[int, int, int]:
-    y = (l + 16) / 116
+def _lab_to_rgb(lightness: float, a: float, b: float) -> Tuple[int, int, int]:
+    y = (lightness + 16) / 116
     x, z = y + a / 500, y - b / 200
 
     def inv(t: float) -> float:

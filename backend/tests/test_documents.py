@@ -165,7 +165,7 @@ def test_rtf_text_reader():
 def test_huge_workbook_parts_preview_quickly(client, tmp_path):
     import time
 
-    from app.services import assetwork, docres
+    from app.services import docres
 
     shared = "<sst>" + "".join(f"<si><t>string {n}</t></si>" for n in range(400000)) + "</sst>"
     sheet = ('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>3</v></c><c r="B1" t="inlineStr"><is><t>'

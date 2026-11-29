@@ -157,7 +157,7 @@ def clean_member(name: str, data: bytes, depth: int = 0, budget: Optional[zipsaf
 
 def _json_text(data: bytes) -> bool:
     head = data[:64].lstrip()
-    if not head[:1] in (b"{", b"["):
+    if head[:1] not in (b"{", b"["):
         return False
     try:
         data.decode("utf-8")
