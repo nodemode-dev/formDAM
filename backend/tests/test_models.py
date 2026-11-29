@@ -203,3 +203,32 @@ def test_gltf_accessor_bounds():
         bad = {**doc, "accessors": [{**doc["accessors"][0], "count": count}, doc["accessors"][1]]}
         with pytest.raises(modelres.ModelError):
             modelres._accessor(bad, 0, binary)
+
+
+def test_model_totals_are_capped_before_they_grow(monkeypatch):
+    import time
+
+    import pytest
+
+    from app.services import modelres
+
+    started = time.monotonic()
+    doc, binary = gltf_doc()
+    many = {**doc, "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}] * (modelres.MAX_MESHES + 1)}
+    with pytest.raises(modelres.ModelError):
+        modelres.read_gltf(json.dumps({**many, "buffers": [{"byteLength": len(binary), "uri": "data:;base64," + base64.b64encode(binary).decode()}]}).encode())
+    prims = {**doc, "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}] * (modelres.MAX_PRIMITIVES + 1)}]}
+    with pytest.raises(modelres.ModelError):
+        modelres.read_gltf(json.dumps({**prims, "buffers": [{"byteLength": len(binary), "uri": "data:;base64," + base64.b64encode(binary).decode()}]}).encode())
+    monkeypatch.setattr(modelres, "MAX_VERTS", 20)
+    small = {**doc, "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}] * 3}],
+             "buffers": [{"byteLength": len(binary), "uri": "data:;base64," + base64.b64encode(binary).decode()}]}
+    with pytest.raises(modelres.ModelError):
+        modelres.read_gltf(json.dumps(small).encode())
+    huge_face = b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf " + b" ".join(b"1" for _ in range(500000)) + b"\n"
+    with pytest.raises(modelres.ModelError):
+        modelres.read_obj(huge_face)
+    usd = "point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\nint[] faceVertexCounts = [100000]\nint[] faceVertexIndices = [" + ", ".join("0" for _ in range(100000)) + "]"
+    with pytest.raises(modelres.ModelError):
+        modelres.read_usd(usd.encode(), "usda")
+    assert time.monotonic() - started < 5

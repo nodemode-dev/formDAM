@@ -26,6 +26,9 @@ MAX_VERTS = 2_000_000
 MAX_FACES = 4_000_000
 MAX_COUNT = 5_000_000
 REQUEST_READ = 64 * 1024 * 1024
+MAX_FACE_VERTS = 4096
+MAX_PRIMITIVES = 4096
+MAX_MESHES = 4096
 BACKGROUND = (30, 28, 24)
 SURFACE = np.array([214, 204, 186], dtype=np.float32)
 LIGHT = np.array([0.35, 0.55, 0.76], dtype=np.float32)
@@ -94,6 +97,8 @@ def read_obj(data: bytes) -> Mesh:
         if parts[0] == "v" and len(parts) >= 4:
             verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
         elif parts[0] == "f" and len(parts) >= 4:
+            if len(parts) - 1 > MAX_FACE_VERTS or len(faces) + len(parts) - 3 > MAX_FACES:
+                raise ModelError("This model has too many faces to preview")
             idx = []
             for token in parts[1:]:
                 n = int(token.split("/")[0])
@@ -248,14 +253,26 @@ def gltf_facts(doc: Dict[str, Any]) -> Dict[str, Any]:
 def read_gltf(data: bytes) -> Mesh:
     doc, binary = _gltf_parts(data)
     facts = {"format": "GLB" if data[:4] == GLB_MAGIC else "glTF", **gltf_facts(doc)}
-    verts, faces, base = [], [], 0
-    for mesh in doc.get("meshes") or []:
+    verts, faces, base, indices, prims = [], [], 0, 0, 0
+    meshes = doc.get("meshes") or []
+    if len(meshes) > MAX_MESHES:
+        raise ModelError("This model has too many meshes to preview")
+    for mesh in meshes:
         for prim in mesh.get("primitives") or []:
+            prims += 1
+            if prims > MAX_PRIMITIVES:
+                raise ModelError("This model has too many primitives to preview")
             if prim.get("mode", 4) != 4 or "POSITION" not in prim.get("attributes", {}):
                 continue
+            accessors = doc.get("accessors") or []
+            count = int(accessors[prim["attributes"]["POSITION"]].get("count", 0))
+            index_count = int(accessors[prim["indices"]].get("count", 0)) if "indices" in prim else count
+            if base + count > MAX_VERTS or indices + index_count > MAX_FACES * 3:
+                raise ModelError("This model has too many vertices or faces to preview")
             pos = _accessor(doc, prim["attributes"]["POSITION"], binary).astype(np.float32)
             idx = (_accessor(doc, prim["indices"], binary).reshape(-1).astype(np.int64) if "indices" in prim
                    else np.arange(len(pos), dtype=np.int64))
+            indices += len(idx)
             verts.append(pos)
             faces.append(idx[: len(idx) - len(idx) % 3].reshape(-1, 3) + base)
             base += len(pos)
@@ -270,10 +287,17 @@ def _usda(text: str) -> Mesh:
         pts = [tuple(float(v) for v in m.groups()) for m in islice(TUPLE.finditer(points), MAX_VERTS + 1)]
         if len(pts) > MAX_VERTS or len(verts) + len(pts) > MAX_VERTS or len(faces) > MAX_FACES:
             raise ModelError("This model has too many points to preview")
-        sizes = [int(v) for v in re.findall(r"-?\d+", counts)]
-        idx = [int(v) for v in re.findall(r"-?\d+", indices)]
+        sizes = [int(m.group(0)) for m in islice(re.finditer(r"-?\d+", counts), MAX_FACES + 1)]
+        idx = [int(m.group(0)) for m in islice(re.finditer(r"-?\d+", indices), MAX_FACES * 3 + 1)]
+        if len(sizes) > MAX_FACES or len(idx) > MAX_FACES * 3:
+            raise ModelError("This model has too many faces to preview")
         at = 0
         for n in sizes:
+            if n < 3 or n > MAX_FACE_VERTS or len(faces) + n - 2 > MAX_FACES:
+                if n < 3:
+                    at += max(n, 0)
+                    continue
+                raise ModelError("This model has too many faces to preview")
             faces.extend(tuple(i + base for i in tri) for tri in _fan(idx[at:at + n]))
             at += n
         verts.extend(pts)
