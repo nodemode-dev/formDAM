@@ -134,15 +134,12 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
 
 
 def _copy_file_kind(src: Any, target: str, row) -> None:
-    from . import sequences
+    from . import filestrip
 
-    if row["kind"] == "sequence":
-        sequences.strip_location(src, target)
-    elif isinstance(src, (bytes, bytearray)):
-        with open(target, "wb") as fh:
-            fh.write(src)
-    else:
-        shutil.copy2(src, target)
+    try:
+        filestrip.strip_file(row, src, target)
+    except (filestrip.LocationRemains, OSError, ValueError) as exc:
+        raise ExportError(f"{row['name']}: location could not be removed ({exc})") from exc
 
 
 def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Optional[str]:

@@ -115,26 +115,17 @@ def frame_names(archive: zipfile.ZipFile) -> List[Tuple[int, str]]:
 
 
 def _exr_attrs(data: bytes) -> Dict[str, Any]:
-    if data[:4] != EXR_MAGIC:
-        return {}
-    pos, out = 8, {}
-    while pos < min(len(data), EXR_HEADER_CAP):
-        end = data.find(b"\x00", pos)
-        if end <= pos:
-            break
-        name = data[pos:end].decode("latin-1")
-        type_end = data.find(b"\x00", end + 1)
-        if type_end < 0 or type_end + 5 > len(data):
-            break
-        kind = data[end + 1:type_end].decode("latin-1")
-        size = struct.unpack_from("<i", data, type_end + 1)[0]
-        value = data[type_end + 5:type_end + 5 + size]
+    from .filestrip import exr_header
+
+    attrs, _complete = exr_header(data)
+    out: Dict[str, Any] = {}
+    for name, kind, start, size, _name_at in attrs:
+        value = data[start:start + size]
         if kind == "box2i" and size == 16:
             out[name] = struct.unpack("<4i", value)
         elif kind == "rational" and size == 8:
             num, den = struct.unpack("<iI", value)
             out[name] = num / den if den else None
-        pos = type_end + 5 + size
     return out
 
 
@@ -206,13 +197,6 @@ def extract(path: str, row: Dict[str, Any]) -> Extract:
 
 
 def strip_location(src: Union[str, bytes], dest: str) -> None:
-    from . import gpsscrub
+    from . import filestrip
 
-    source = io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src
-    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as out:
-        for info in archive.infolist():
-            data = archive.read(info)
-            clean = gpsscrub.scrub(data) if os.path.splitext(info.filename)[1].lower() in (".png", ".tif", ".tiff") else data
-            copy = zipfile.ZipInfo(info.filename, date_time=info.date_time)
-            copy.compress_type = zipfile.ZIP_STORED
-            out.writestr(copy, clean)
+    filestrip.strip_zip(src, dest)

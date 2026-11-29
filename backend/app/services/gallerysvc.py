@@ -57,18 +57,21 @@ def _cut_timed(ff: str, row, src: str, tmp: str, strip: bool) -> bool:
 
 
 def file_download(row, src: str, keep_location: bool) -> Optional[str]:
+    from . import filestrip
+
     if not os.path.isfile(src):
         return None
-    if keep_location or row["kind"] != "sequence":
+    if keep_location:
         return src
-    from . import sequences
-
     folder = os.path.join(cache_dir(), "share")
     os.makedirs(folder, exist_ok=True)
-    out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc.zip")
+    out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc{os.path.splitext(row['name'])[1].lower()}")
     if not os.path.isfile(out):
         tmp = f"{out}.part"
-        sequences.strip_location(src, tmp)
+        try:
+            filestrip.strip_file(row, src, tmp)
+        except (filestrip.LocationRemains, OSError, ValueError):
+            return None
         os.replace(tmp, out)
     return out
 

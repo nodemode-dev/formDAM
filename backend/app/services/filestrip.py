@@ -1,0 +1,185 @@
+import io
+import os
+import re
+import struct
+import zipfile
+from typing import Any, List, Optional, Tuple, Union
+
+from . import gpsscrub
+
+EXR_MAGIC = b"\x76\x2f\x31\x01"
+EXR_LOCATION = {"latitude", "longitude", "altitude"}
+DPX_USER_START = 2048
+RASTER_MEMBERS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
+TEXT_MEMBERS = {".json", ".xml", ".rels", ".txt", ".md", ".csv", ".tsv", ".srt", ".vtt", ".svg", ".html", ".htm", ".css",
+                ".cube", ".3dl", ".obj", ".mtl", ".gltf", ".usda", ".idml", ".plist", ".yaml", ".yml", ".toml", ".ini"}
+ARCHIVE_MEMBERS = {".zip", ".lottie", ".formpkg"}
+MAX_DEPTH = 3
+XMP_GPS_VALUE = re.compile(rb"GPS(?:Dest)?(?:Latitude|Longitude)\s*(?:=\s*[\"']\s*[^\"'\s]|>\s*[^<\s])", re.IGNORECASE)
+Source = Union[str, bytes]
+
+
+class LocationRemains(ValueError):
+    pass
+
+
+def _exr_part(data: bytes, pos: int, attrs: list) -> Tuple[int, bool]:
+    while pos < len(data):
+        if data[pos] == 0:
+            return pos + 1, True
+        name_end = data.find(b"\x00", pos)
+        type_end = data.find(b"\x00", name_end + 1) if name_end > pos else -1
+        if type_end < 0 or type_end + 5 > len(data):
+            return pos, False
+        size = struct.unpack_from("<I", data, type_end + 1)[0]
+        start = type_end + 5
+        if start + size > len(data) or start + size <= pos:
+            return pos, False
+        attrs.append((data[pos:name_end].decode("latin-1"), data[name_end + 1:type_end].decode("latin-1"), start, size, pos))
+        pos = start + size
+    return pos, False
+
+
+def exr_header(data: bytes) -> Tuple[List[Tuple[str, str, int, int, int]], bool]:
+    if data[:4] != EXR_MAGIC or len(data) < 9:
+        return [], False
+    attrs: list = []
+    pos, complete = _exr_part(data, 8, attrs)
+    if not complete or not data[5] & 0x10:
+        return attrs, complete
+    while pos < len(data):
+        if data[pos] == 0:
+            return attrs, True
+        pos, complete = _exr_part(data, pos, attrs)
+        if not complete:
+            return attrs, False
+    return attrs, False
+
+
+def wipe_exr(data: bytes) -> bytes:
+    attrs, complete = exr_header(data)
+    if not complete:
+        raise LocationRemains("an EXR header could not be read to the end")
+    buf = bytearray(data)
+    for name, _kind, start, size, name_at in attrs:
+        if name.lower() in EXR_LOCATION:
+            buf[name_at:name_at + len(name)] = b"x" * len(name)
+            buf[start:start + size] = b"\x00" * size
+    return bytes(buf)
+
+
+def exr_located(data: bytes) -> bool:
+    attrs, complete = exr_header(data)
+    return not complete or any(attr[0].lower() in EXR_LOCATION for attr in attrs)
+
+
+def wipe_dpx(data: bytes) -> bytes:
+    magic = data[:4]
+    if magic not in (b"SDPX", b"XPDS") or len(data) < DPX_USER_START:
+        raise LocationRemains("a DPX header could not be read")
+    order = ">" if magic == b"SDPX" else "<"
+    image_at, = struct.unpack_from(f"{order}I", data, 4)
+    user_len, = struct.unpack_from(f"{order}I", data, 32)
+    end = min(len(data), image_at if image_at >= DPX_USER_START else len(data), DPX_USER_START + user_len)
+    if user_len and end <= DPX_USER_START:
+        raise LocationRemains("a DPX user data block could not be placed")
+    buf = bytearray(data)
+    if end > DPX_USER_START:
+        buf[DPX_USER_START:end] = b"\x00" * (end - DPX_USER_START)
+    return bytes(buf)
+
+
+def raster_located(data: bytes) -> Optional[bool]:
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as img:
+            gps = img.getexif().get_ifd(gpsscrub.GPS_TAG)
+        if gps.get(2) or gps.get(4):
+            return True
+    except Exception:
+        return None
+    return bool(XMP_GPS_VALUE.search(data))
+
+
+def text_located(data: bytes) -> bool:
+    if XMP_GPS_VALUE.search(data):
+        return True
+    for codec in ("utf-16-le", "utf-16-be"):
+        wide = data[: len(data) - len(data) % 2].decode(codec, "ignore").encode("utf-8", "ignore")
+        if XMP_GPS_VALUE.search(wide):
+            return True
+    return False
+
+
+def clean_member(name: str, data: bytes, depth: int = 0) -> bytes:
+    ext = os.path.splitext(name)[1].lower()
+    if ext in ARCHIVE_MEMBERS or data[:4] == b"PK\x03\x04":
+        if depth >= MAX_DEPTH:
+            raise LocationRemains(f"{name} nests archives too deeply to check")
+        out = io.BytesIO()
+        _strip_archive(io.BytesIO(data), out, depth + 1)
+        return out.getvalue()
+    if ext == ".exr":
+        clean = wipe_exr(data)
+        if exr_located(clean):
+            raise LocationRemains(f"{name} still carries a location")
+        return clean
+    if ext == ".dpx":
+        return wipe_dpx(data)
+    if ext in RASTER_MEMBERS:
+        clean = gpsscrub.scrub(data)
+        if raster_located(clean) is not False or text_located(clean):
+            raise LocationRemains(f"location could not be ruled out in {name}")
+        return clean
+    if ext in TEXT_MEMBERS:
+        clean = gpsscrub.scrub(data)
+        if text_located(clean):
+            raise LocationRemains(f"{name} still carries a location")
+        return clean
+    raise LocationRemains(f"{name} is a kind of file formDAM cannot check for a location")
+
+
+def _strip_archive(source: Any, target: Any, depth: int) -> None:
+    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(target, "w", allowZip64=True) as out:
+        for info in archive.infolist():
+            data = b"" if info.is_dir() else clean_member(info.filename, archive.read(info), depth)
+            copy = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+            copy.compress_type = info.compress_type
+            copy.external_attr = info.external_attr
+            out.writestr(copy, data)
+
+
+def strip_zip(src: Source, dest: str) -> None:
+    source: Any = io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src
+    _strip_archive(source, dest, 0)
+
+
+def _is_zip(src: Source) -> bool:
+    if isinstance(src, (bytes, bytearray)):
+        return bytes(src[:4]) == b"PK\x03\x04"
+    return zipfile.is_zipfile(src)
+
+
+def strip_file(row, src: Source, dest: str) -> None:
+    try:
+        if row["kind"] == "sequence" or _is_zip(src):
+            strip_zip(src, dest)
+            return
+        if isinstance(src, (bytes, bytearray)):
+            data = bytes(src)
+        else:
+            with open(src, "rb") as handle:
+                data = handle.read()
+        with open(dest, "wb") as handle:
+            handle.write(gpsscrub.scrub(data))
+        found = gpsscrub.has_gps(dest)
+        with open(dest, "rb") as handle:
+            written = handle.read()
+        raster = os.path.splitext(dest)[1].lower() in RASTER_MEMBERS
+        if found is True or text_located(written) or (row["lat"] is not None and (not raster or found is not False)):
+            raise LocationRemains("location could not be removed from this file")
+    except (LocationRemains, zipfile.BadZipFile, OSError):
+        if os.path.exists(dest):
+            os.remove(dest)
+        raise

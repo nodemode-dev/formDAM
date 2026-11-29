@@ -207,4 +207,6 @@ def test_export_and_share_projects_as_originals(client, tmp_path):
     job = client.post("/api/export", json={"ids": [media_id], "dest": str(dest), "options": {"location": False}}, headers=HEADERS).json()["job_id"]
     assert wait_job(client, job)["phase"] == "done"
     assert zipfile.is_zipfile(dest / "kit.fcad")
-    assert gallerysvc.download_path({"include_location": 0}, media_id).endswith("kit.fcad")
+    shared = gallerysvc.download_path({"include_location": 0}, media_id)
+    assert shared.endswith(".fcad") and zipfile.is_zipfile(shared)
+    assert gallerysvc.download_path({"include_location": 1}, media_id).endswith("kit.fcad")

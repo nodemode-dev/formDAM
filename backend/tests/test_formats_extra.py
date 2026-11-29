@@ -232,3 +232,105 @@ def test_svg_never_loads_local_files(client, tmp_path):
     assert imagex.render_svg(doctype.encode(), 80) is None
     kept = imagex.sanitise_svg(f'{blank}<defs><rect id="r" width="8" height="8"/></defs><use href="#r"/></svg>'.encode())
     assert b'href="#r"' in kept
+
+
+def exr_with_location(path):
+    from app.services import filestrip
+
+    data = path.read_bytes()
+    attr = b"latitude\x00float\x00" + struct.pack("<I", 4) + struct.pack("<f", 51.5)
+    attr += b"longitude\x00float\x00" + struct.pack("<I", 4) + struct.pack("<f", -0.12)
+    located = data[:8] + attr + data[8:]
+    assert filestrip.exr_located(located)
+    path.write_bytes(located)
+    return path
+
+
+def test_exr_header_parser_stops_on_bad_sizes():
+    from app.services import filestrip
+
+    head = b"\x76\x2f\x31\x01\x02\x00\x00\x00"
+    for size in (b"\xff\xff\xff\xff", struct.pack("<I", 10 ** 6)):
+        attrs, complete = filestrip.exr_header(head + b"name\x00float\x00" + size + b"\x00" * 4)
+        assert complete is False
+    attrs, complete = filestrip.exr_header(head + b"a\x00int\x00" + struct.pack("<I", 4) + b"\x01\x00\x00\x00\x00")
+    assert complete is True and attrs[0][:2] == ("a", "int")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("x.exr", head + b"latitude\x00float\x00\xff\xff\xff\xff")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("x.jpg", b"not a picture at all")
+    part = b"a\x00int\x00" + struct.pack("<I", 4) + b"\x01\x00\x00\x00\x00"
+    located = b"latitude\x00float\x00" + struct.pack("<I", 4) + b"\x00\x00\x80\x3f\x00"
+    multi = b"\x76\x2f\x31\x01\x02\x10\x00\x00"
+    assert filestrip.exr_located(multi + part + located + b"\x00")
+    assert not filestrip.exr_located(multi + part + part + b"\x00")
+    assert filestrip.exr_located(multi + part + located)
+
+
+@needs_ffmpeg
+def test_exr_sequence_export_wipes_frame_locations(client, tmp_path):
+    from app.services import assetwork, filestrip
+
+    folder = tmp_path / "src" / "plate"
+    os.makedirs(folder)
+    for n in range(1, 4):
+        exr_with_location(ffmpeg_image(folder / f"plate.{n:04d}.exr", ["-c:v", "exr", "-pix_fmt", "gbrpf32le"]))
+    import_dir(client, tmp_path / "src")
+    assetwork.drain()
+    clip = items(client, "sequences")["plate.[0001-0003].exr.zip"]
+    dest = tmp_path / "out"
+    job = client.post("/api/export", json={"ids": [clip["id"]], "dest": str(dest), "options": {"location": False}}, headers=HEADERS).json()["job_id"]
+    assert wait_job(client, job)["phase"] == "done"
+    with zipfile.ZipFile(dest / clip["name"]) as archive:
+        frames = [archive.read(n) for n in archive.namelist()]
+    assert len(frames) == 3 and not any(filestrip.exr_located(f) for f in frames)
+    assert all(b"latitude" not in f[:512] for f in frames)
+
+
+def test_file_kinds_fail_closed_on_location(tmp_path):
+    from app.services import filestrip, gpsscrub
+
+    located = located_jpeg(tmp_path / "loc.jpg").read_bytes()
+    good = tmp_path / "good.fcad"
+    with zipfile.ZipFile(good, "w") as archive:
+        archive.writestr("manifest.json", json.dumps({"title": "x"}))
+        archive.writestr("assets/photo.jpg", located)
+    row = {"kind": "project", "lat": None}
+    out = tmp_path / "good-out.fcad"
+    filestrip.strip_file(row, str(good), str(out))
+    with zipfile.ZipFile(out) as archive:
+        photo = archive.read("assets/photo.jpg")
+    probe = tmp_path / "probe.jpg"
+    probe.write_bytes(photo)
+    assert gpsscrub.has_gps(str(probe)) is False
+    bad = tmp_path / "bad.fcad"
+    with zipfile.ZipFile(bad, "w") as archive:
+        archive.writestr("assets/photo.jpg", b"\xff\xd8 broken")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.strip_file(row, str(bad), str(tmp_path / "bad-out.fcad"))
+    assert not os.path.exists(tmp_path / "bad-out.fcad")
+    for member, body in (("a.bin", b"\x00\x01"), ("doc.xml", b'<x exif:GPSLatitude = \'51,30N\'/>'),
+                         ("doc.xml", b"<exif:gpsdestlongitude>  0,7W</exif:gpsdestlongitude>"),
+                         ("doc.xml", '<x exif:GPSLongitude="1,2E"/>'.encode("utf-16-le"))):
+        odd = tmp_path / "odd.fdoc"
+        with zipfile.ZipFile(odd, "w") as archive:
+            archive.writestr(member, body)
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.strip_file(row, str(odd), str(tmp_path / "odd-out.fdoc"))
+    inner = io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as archive:
+        archive.writestr("photo.jpg", located)
+    nested = tmp_path / "nested.formpkg"
+    with zipfile.ZipFile(nested, "w") as archive:
+        archive.writestr("payload.zip", inner.getvalue())
+        archive.writestr("readme.txt", "<x exif:GPSLatitude=\"   \"/>")
+    filestrip.strip_file(row, str(nested), str(tmp_path / "nested-out.formpkg"))
+    with zipfile.ZipFile(tmp_path / "nested-out.formpkg") as archive:
+        with zipfile.ZipFile(io.BytesIO(archive.read("payload.zip"))) as payload:
+            probe.write_bytes(payload.read("photo.jpg"))
+    assert gpsscrub.has_gps(str(probe)) is False
+    plain = tmp_path / "notes.srt"
+    plain.write_text("1\n00:00:01,000 --> 00:00:02,000\nhello\n")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.strip_file({"kind": "resource", "lat": 10.0}, str(plain), str(tmp_path / "n.srt"))
+    filestrip.strip_file({"kind": "resource", "lat": None}, str(plain), str(tmp_path / "n.srt"))
