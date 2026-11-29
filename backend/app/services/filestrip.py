@@ -5,7 +5,7 @@ import struct
 import zipfile
 from typing import Any, List, Optional, Tuple, Union
 
-from . import gpsscrub
+from . import gpsscrub, zipsafe
 
 EXR_MAGIC = b"\x76\x2f\x31\x01"
 EXR_LOCATION = {"latitude", "longitude", "altitude"}
@@ -14,8 +14,13 @@ RASTER_MEMBERS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
 TEXT_MEMBERS = {".json", ".xml", ".rels", ".txt", ".md", ".csv", ".tsv", ".srt", ".vtt", ".svg", ".html", ".htm", ".css",
                 ".cube", ".3dl", ".obj", ".mtl", ".gltf", ".usda", ".idml", ".plist", ".yaml", ".yml", ".toml", ".ini"}
 ARCHIVE_MEMBERS = {".zip", ".lottie", ".formpkg"}
-MAX_DEPTH = 3
-XMP_GPS_VALUE = re.compile(rb"GPS(?:Dest)?(?:Latitude|Longitude)\s*(?:=\s*[\"']\s*[^\"'\s]|>\s*[^<\s])", re.IGNORECASE)
+FONT_MEMBERS = {".ttf", ".otf", ".woff", ".woff2"}
+NAMED_BINARY = {".ase"}
+PDF_STREAM = re.compile(rb"stream\r?\n(.*?)\r?\n?endstream", re.DOTALL)
+PDF_STREAM_CAP = 256 * 1024 * 1024
+MAX_DEPTH = zipsafe.MAX_DEPTH
+XMP_GPS_VALUE = re.compile(rb"GPS(?:Dest)?(?:Latitude|Longitude)[\"']?\s*(?:=\s*[\"']\s*[^\"'\s]|>\s*[^<\s]|:\s*[\"']?\s*[^\"'\s,}\]])",
+                           re.IGNORECASE)
 Source = Union[str, bytes]
 
 
@@ -112,13 +117,13 @@ def text_located(data: bytes) -> bool:
     return False
 
 
-def clean_member(name: str, data: bytes, depth: int = 0) -> bytes:
+def clean_member(name: str, data: bytes, depth: int = 0, budget: Optional[zipsafe.Budget] = None) -> bytes:
     ext = os.path.splitext(name)[1].lower()
     if ext in ARCHIVE_MEMBERS or data[:4] == b"PK\x03\x04":
         if depth >= MAX_DEPTH:
             raise LocationRemains(f"{name} nests archives too deeply to check")
         out = io.BytesIO()
-        _strip_archive(io.BytesIO(data), out, depth + 1)
+        _strip_archive(io.BytesIO(data), out, depth + 1, budget or zipsafe.Budget())
         return out.getvalue()
     if ext == ".exr":
         clean = wipe_exr(data)
@@ -132,27 +137,94 @@ def clean_member(name: str, data: bytes, depth: int = 0) -> bytes:
         if raster_located(clean) is not False or text_located(clean):
             raise LocationRemains(f"location could not be ruled out in {name}")
         return clean
-    if ext in TEXT_MEMBERS:
+    if ext in TEXT_MEMBERS or _json_text(data):
         clean = gpsscrub.scrub(data)
         if text_located(clean):
             raise LocationRemains(f"{name} still carries a location")
         return clean
+    if ext == ".pdf" or data[:5] == b"%PDF-":
+        if pdf_located(data):
+            raise LocationRemains(f"location could not be ruled out in {name}")
+        return data
+    if ext in FONT_MEMBERS:
+        if text_located(_font_tables(data)):
+            raise LocationRemains(f"{name} still carries a location")
+        return data
+    if ext in NAMED_BINARY:
+        if text_located(data):
+            raise LocationRemains(f"{name} still carries a location")
+        return data
     raise LocationRemains(f"{name} is a kind of file formDAM cannot check for a location")
 
 
-def _strip_archive(source: Any, target: Any, depth: int) -> None:
-    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(target, "w", allowZip64=True) as out:
-        for info in archive.infolist():
-            data = b"" if info.is_dir() else clean_member(info.filename, archive.read(info), depth)
-            copy = zipfile.ZipInfo(info.filename, date_time=info.date_time)
-            copy.compress_type = info.compress_type
-            copy.external_attr = info.external_attr
-            out.writestr(copy, data)
+def _json_text(data: bytes) -> bool:
+    head = data[:64].lstrip()
+    if not head[:1] in (b"{", b"["):
+        return False
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _font_tables(data: bytes) -> bytes:
+    if data[:4] not in (b"wOFF", b"wOF2"):
+        return data
+    try:
+        from fontTools.ttLib import TTFont
+
+        font = TTFont(io.BytesIO(data))
+        font.flavor = None
+        out = io.BytesIO()
+        font.save(out)
+        return out.getvalue()
+    except Exception as exc:
+        raise LocationRemains("a font's tables could not be read") from exc
+
+
+def pdf_located(data: bytes) -> bool:
+    import zlib
+
+    if text_located(data):
+        return True
+    budget = PDF_STREAM_CAP
+    for match in PDF_STREAM.finditer(data):
+        body = match.group(1)
+        if body[:2] == b"\xff\xd8" and raster_located(body) is not False:
+            return True
+        try:
+            inflater = zlib.decompressobj()
+            plain = inflater.decompress(body, budget)
+        except zlib.error:
+            continue
+        budget -= len(plain)
+        if budget <= 0:
+            return True
+        if text_located(plain) or (plain[:2] == b"\xff\xd8" and raster_located(plain) is not False):
+            return True
+    return False
+
+
+def _strip_archive(source: Any, target: Any, depth: int, budget: zipsafe.Budget) -> None:
+    try:
+        with zipfile.ZipFile(source) as archive, zipfile.ZipFile(target, "w", allowZip64=True) as out:
+            for info in zipsafe.members(archive, budget):
+                budget.count()
+                raw = b"" if info.is_dir() else zipsafe.read_member(archive, info, budget)
+                data = b"" if info.is_dir() else clean_member(info.filename, raw, depth, budget)
+                copy = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+                copy.compress_type = info.compress_type
+                copy.external_attr = info.external_attr
+                out.writestr(copy, data)
+    except zipsafe.ArchiveTooLarge as exc:
+        raise LocationRemains(str(exc)) from exc
 
 
 def strip_zip(src: Source, dest: str) -> None:
     source: Any = io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src
-    _strip_archive(source, dest, 0)
+    outer = len(src) if isinstance(src, (bytes, bytearray)) else os.path.getsize(src)
+    _strip_archive(source, dest, 0, zipsafe.Budget(total_cap=max(zipsafe.TOTAL_CAP, outer * 4)))
 
 
 def _is_zip(src: Source) -> bool:
@@ -171,14 +243,9 @@ def strip_file(row, src: Source, dest: str) -> None:
         else:
             with open(src, "rb") as handle:
                 data = handle.read()
+        clean = clean_member(row["name"] if "name" in row.keys() else os.path.basename(dest), data)
         with open(dest, "wb") as handle:
-            handle.write(gpsscrub.scrub(data))
-        found = gpsscrub.has_gps(dest)
-        with open(dest, "rb") as handle:
-            written = handle.read()
-        raster = os.path.splitext(dest)[1].lower() in RASTER_MEMBERS
-        if found is True or text_located(written) or (row["lat"] is not None and (not raster or found is not False)):
-            raise LocationRemains("location could not be removed from this file")
+            handle.write(clean)
     except (LocationRemains, zipfile.BadZipFile, OSError):
         if os.path.exists(dest):
             os.remove(dest)

@@ -331,6 +331,81 @@ def test_file_kinds_fail_closed_on_location(tmp_path):
     assert gpsscrub.has_gps(str(probe)) is False
     plain = tmp_path / "notes.srt"
     plain.write_text("1\n00:00:01,000 --> 00:00:02,000\nhello\n")
+    filestrip.strip_file({"kind": "resource", "lat": 10.0, "name": "notes.srt"}, str(plain), str(tmp_path / "n.srt"))
+    blob = tmp_path / "scene.bin"
+    blob.write_bytes(b"\x00\x01binary")
+    for lat in (None, 1.0):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.strip_file({"kind": "model", "lat": lat, "name": "scene.bin"}, str(blob), str(tmp_path / "s.bin"))
+    assert not os.path.exists(tmp_path / "s.bin")
     with pytest.raises(filestrip.LocationRemains):
-        filestrip.strip_file({"kind": "resource", "lat": 10.0}, str(plain), str(tmp_path / "n.srt"))
-    filestrip.strip_file({"kind": "resource", "lat": None}, str(plain), str(tmp_path / "n.srt"))
+        filestrip.clean_member("shot.png", b"\x89PNG\r\n\x1a\n broken")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("x.json", b'{"exif:GPSLatitude": "1"} <x exif:GPSLatitude="51,3N"/>')
+    assert filestrip.clean_member("p.fdec", b'{"manifest": {"title": "x"}}').startswith(b"{")
+
+
+def pdf_bytes(xmp: bytes) -> bytes:
+    import zlib
+
+    packed = zlib.compress(xmp)
+    return (b"%PDF-1.7\n1 0 obj << /Type /Metadata /Filter /FlateDecode /Length " + str(len(packed)).encode()
+            + b" >>\nstream\n" + packed + b"\nendstream\nendobj\ntrailer << >>\n%%EOF\n")
+
+
+def test_pdf_metadata_streams_are_inflated_and_checked(tmp_path):
+    from app.services import filestrip
+
+    clean = pdf_bytes(b'<x:xmpmeta><rdf:Description dc:title="Plan"/></x:xmpmeta>')
+    assert filestrip.clean_member("plan.pdf", clean) == clean
+    located = pdf_bytes(b'<rdf:Description exif:GPSLatitude="51,30.0N"/>')
+    assert b"GPSLatitude" not in located
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("plan.pdf", located)
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.strip_file({"kind": "document", "lat": None, "name": "plan.pdf"}, located, str(tmp_path / "p.pdf"))
+
+
+def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
+    from app.services import filestrip, gallerysvc
+
+    src = tmp_path / "src"
+    os.makedirs(src)
+    (src / "odd.fcad").write_bytes(b"\x00binary project")
+    import_dir(client, src)
+    media_id = items(client)["odd.fcad"]["id"]
+    assert gallerysvc.download_path({"include_location": 0}, media_id) is None
+    calls = []
+    monkeypatch.setattr(filestrip, "strip_file", lambda *a: calls.append(a))
+    assert gallerysvc.download_path({"include_location": 0}, media_id) is None and calls == []
+
+
+def test_archive_checks_are_bounded(tmp_path):
+    import pytest
+
+    from app.services import filestrip, zipsafe
+
+    big = io.BytesIO()
+    with zipfile.ZipFile(big, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("notes.txt", "a" * 50000)
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip._strip_archive(io.BytesIO(big.getvalue()), io.BytesIO(), 0, zipsafe.Budget(member_cap=1000))
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip._strip_archive(io.BytesIO(big.getvalue()), io.BytesIO(), 0, zipsafe.Budget(total_cap=1000))
+    many = io.BytesIO()
+    with zipfile.ZipFile(many, "w") as archive:
+        for n in range(5):
+            archive.writestr(f"n{n}.txt", "x")
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip._strip_archive(io.BytesIO(many.getvalue()), io.BytesIO(), 0, zipsafe.Budget(max_members=3))
+    layer = b"plain"
+    name = "deep.txt"
+    for depth in range(zipsafe.MAX_DEPTH + 2):
+        wrap = io.BytesIO()
+        with zipfile.ZipFile(wrap, "w") as archive:
+            archive.writestr(name, layer)
+        layer, name = wrap.getvalue(), f"level{depth}.zip"
+    deep = tmp_path / "deep.formpkg"
+    deep.write_bytes(layer)
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.strip_file({"kind": "project", "lat": None}, str(deep), str(tmp_path / "deep-out.formpkg"))

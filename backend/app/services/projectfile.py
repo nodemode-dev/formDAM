@@ -57,11 +57,17 @@ def _data_url(value: Any) -> Optional[bytes]:
 
 
 def _member(archive: zipfile.ZipFile, names: Tuple[str, ...], cap: int) -> Optional[bytes]:
-    lower = {info.filename.lower(): info for info in archive.infolist()}
+    from . import zipsafe
+
+    budget = zipsafe.Budget(total_cap=cap, member_cap=cap)
+    lower = {info.filename.lower(): info for info in zipsafe.members(archive, zipsafe.Budget())}
     for name in names:
         info = lower.get(name)
-        if info is not None and info.file_size <= cap:
-            return archive.read(info)
+        if info is not None:
+            try:
+                return zipsafe.read_member(archive, info, budget)
+            except zipsafe.ArchiveTooLarge:
+                return None
     return None
 
 
@@ -71,7 +77,7 @@ def read_convention(path: str) -> Tuple[Dict[str, Any], Optional[Image.Image]]:
             with zipfile.ZipFile(path) as archive:
                 raw = _member(archive, MANIFEST_NAMES, MAX_MANIFEST)
                 preview = _image(_member(archive, PREVIEW_NAMES, MAX_PREVIEW))
-        except (zipfile.BadZipFile, OSError, KeyError):
+        except (zipfile.BadZipFile, OSError, KeyError, ValueError):
             return {}, None
         try:
             manifest = json.loads(raw) if raw else {}

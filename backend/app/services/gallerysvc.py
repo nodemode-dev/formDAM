@@ -66,11 +66,16 @@ def file_download(row, src: str, keep_location: bool) -> Optional[str]:
     folder = os.path.join(cache_dir(), "share")
     os.makedirs(folder, exist_ok=True)
     out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc{os.path.splitext(row['name'])[1].lower()}")
+    refused = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc.refused")
+    if os.path.isfile(refused):
+        return None
     if not os.path.isfile(out):
         tmp = f"{out}.part"
         try:
             filestrip.strip_file(row, src, tmp)
         except (filestrip.LocationRemains, OSError, ValueError):
+            with open(refused, "w", encoding="utf-8"):
+                pass
             return None
         os.replace(tmp, out)
     return out

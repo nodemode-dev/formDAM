@@ -176,13 +176,21 @@ def decode_frame(ext: str, data: bytes) -> Optional[Image.Image]:
 
 def extract(path: str, row: Dict[str, Any]) -> Extract:
     ext = (row.get("subkind") or "").lower()
+    from . import zipsafe
+
+    budget = zipsafe.Budget(total_cap=zipsafe.MEMBER_CAP * 2)
     with zipfile.ZipFile(path) as archive:
+        if len(archive.infolist()) > zipsafe.MAX_MEMBERS * 5:
+            return Extract(meta={"error": "This sequence holds too many files"})
         names = frame_names(archive)
         if not names:
             return Extract(meta={"error": "No numbered frames in this sequence"})
         numbers = [n for n, _ in names]
-        first_bytes = archive.read(names[0][1])
-        middle_bytes = archive.read(names[len(names) // 2][1])
+        try:
+            first_bytes = zipsafe.read_member(archive, archive.getinfo(names[0][1]), budget)
+            middle_bytes = zipsafe.read_member(archive, archive.getinfo(names[len(names) // 2][1]), budget)
+        except zipsafe.ArchiveTooLarge as exc:
+            return Extract(meta={"error": str(exc)})
     facts = frame_facts(ext, first_bytes)
     rate = facts.get("rate") or DEFAULT_RATE
     size = facts.get("size")
