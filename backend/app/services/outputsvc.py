@@ -114,6 +114,11 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
         return
     if opts.get("metadata") == "none":
         raise ExportError(f"{row['name']}: an unmodified original keeps its metadata; export it as a rendered copy to leave the metadata out")
+    from . import classify
+
+    if classify.is_file_kind(row["kind"]):
+        _copy_file_kind(src, target, row)
+        return
     if isinstance(src, (bytes, bytearray)):
         data = bytes(src)
     else:
@@ -126,6 +131,18 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
         return
     os.remove(target)
     raise ExportError(f"{row['name']}: location could not be removed from this original")
+
+
+def _copy_file_kind(src: Any, target: str, row) -> None:
+    from . import sequences
+
+    if row["kind"] == "sequence":
+        sequences.strip_location(src, target)
+    elif isinstance(src, (bytes, bytearray)):
+        with open(target, "wb") as fh:
+            fh.write(src)
+    else:
+        shutil.copy2(src, target)
 
 
 def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Optional[str]:

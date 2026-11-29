@@ -215,6 +215,7 @@ const LEGACY_SPECS: Record<string, QuerySpec> = {
   videos: { rules: [{ field: "flag", value: "video" }] },
   audio: { rules: [{ field: "flag", value: "audio" }] },
   projects: { rules: [{ field: "flag", value: "project" }] },
+  sequences: { rules: [{ field: "flag", value: "sequence" }] },
   screenshots: { rules: [{ field: "flag", value: "screenshot" }] },
   screenrecs: { rules: [{ field: "flag", value: "screen_recording" }] },
   not_in_album: { rules: [{ field: "flag", value: "not_in_album" }] },

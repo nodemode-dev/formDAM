@@ -57,13 +57,24 @@ def _cut_timed(ff: str, row, src: str, tmp: str, strip: bool) -> bool:
 
 
 def file_download(row, src: str, keep_location: bool) -> Optional[str]:
-    return src if os.path.isfile(src) else None
+    if not os.path.isfile(src):
+        return None
+    if keep_location or row["kind"] != "sequence":
+        return src
+    from . import sequences
+
+    folder = os.path.join(cache_dir(), "share")
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc.zip")
+    if not os.path.isfile(out):
+        tmp = f"{out}.part"
+        sequences.strip_location(src, tmp)
+        os.replace(tmp, out)
+    return out
 
 
 def download_path(share, media_id: int) -> Optional[str]:
     from . import libraryfs
-
-    from . import classify
 
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     src = libraryfs.abs_path(row["rel_path"])

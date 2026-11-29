@@ -78,11 +78,29 @@ export function projectFacts(facts: AssetFacts): FactRow[] {
   ];
 }
 
-const FACTS: Record<string, (facts: AssetFacts) => FactRow[]> = { project: projectFacts };
-
-export function registerFacts(kind: string, fn: (facts: AssetFacts) => FactRow[]): void {
-  FACTS[kind] = fn;
+function num(facts: AssetFacts, key: string): number | null {
+  const value = facts[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
+
+export function sequenceFacts(facts: AssetFacts): FactRow[] {
+  const first = num(facts, "first");
+  const last = num(facts, "last");
+  const frames = num(facts, "frames");
+  const rate = num(facts, "rate");
+  const missing = num(facts, "missing");
+  return [
+    ["Format", str(facts, "format")],
+    ["Frames", first !== null && last !== null && frames !== null ? `${first} to ${last} (${frames} frames)` : ""],
+    ["Missing frames", missing ? String(missing) : ""],
+    ["Frame rate", rate !== null ? `${rate} fps${facts.rate_from === "default" ? " (assumed; the frames name none)" : ""}` : ""],
+  ];
+}
+
+const FACTS: Readonly<Record<string, (facts: AssetFacts) => FactRow[]>> = {
+  project: projectFacts,
+  sequence: sequenceFacts,
+};
 
 export function assetFacts(item: Pick<Media, "kind" | "subkind" | "asset" | "pages">): FactRow[] {
   const facts = item.asset ?? {};

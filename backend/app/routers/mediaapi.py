@@ -22,6 +22,7 @@ FILTERS = {
     "videos": ("AND kind='video'", "created_ts DESC, id DESC"),
     "audio": ("AND kind='audio'", "created_ts DESC, id DESC"),
     "projects": ("AND kind='project'", "created_ts DESC, id DESC"),
+    "sequences": ("AND kind='sequence'", "created_ts DESC, id DESC"),
     "screenshots": ("AND is_screenshot=1", "created_ts DESC, id DESC"),
     "screenrecs": ("AND is_screen_rec=1", "created_ts DESC, id DESC"),
     "not_in_album": ("AND id NOT IN (SELECT media_id FROM album_items)", "created_ts DESC, id DESC"),
@@ -231,6 +232,16 @@ def _parse_range(header: str, size: int) -> Optional[Tuple[int, int]]:
     return start, end
 
 
+PLAIN_MIMES = ("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp")
+
+
+def inert_headers(mime: str) -> dict:
+    if mime and (mime in PLAIN_MIMES or mime.startswith(("video/", "audio/"))):
+        return {}
+    return {"Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff"}
+
+
 @router.get("/media/{media_id}/file")
 def media_file(media_id: int, request: Request):
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
@@ -247,10 +258,11 @@ def media_file(media_id: int, request: Request):
         return sealed.iter_range(start, end) if sealed is not None else _iter_range(path, start, end)
 
     range_header = request.headers.get("range")
+    extra = inert_headers(row["mime"])
     if guarded:
-        headers = {"Accept-Ranges": "bytes", "Cache-Control": NO_STORE}
+        headers = {"Accept-Ranges": "bytes", "Cache-Control": NO_STORE, **extra}
     else:
-        headers = revalidated_headers(file_tag(path), {"Accept-Ranges": "bytes"})
+        headers = revalidated_headers(file_tag(path), {"Accept-Ranges": "bytes", **extra})
         if not range_header and tag_matches(request, headers["ETag"]):
             return Response(status_code=304, headers=headers)
     if range_header:

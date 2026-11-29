@@ -36,12 +36,12 @@ def start_import(body: ImportIn):
         state["counts"] = counts
         files = []
         for target in targets:
-            files.extend(libraryfs.gather_media(target))
+            files.extend(libraryfs.gather_items(target))
         counts["found"] = len(files)
         libraryfs.begin_batch("folder", ", ".join(os.path.basename(t.rstrip(os.sep)) or t for t in targets))
         for path in files:
             try:
-                result = libraryfs.import_one(path, move=body.move and not body.reference, reference=body.reference)
+                result = libraryfs.import_item(path, move=body.move and not body.reference, reference=body.reference)
             except Exception:
                 counts["failed"] += 1
                 continue

@@ -161,6 +161,15 @@ def _payload(row, include_location: bool, work: str) -> Dict[str, Any]:
         if strip_timed(row, src, target):
             return {"path": target, "name": row["name"], "converted": False}
         raise PackageError(f"{row['name']}: location could not be removed from this {row['kind']} item (ffmpeg is needed)")
+    if row["kind"] == "sequence":
+        from . import sequences
+
+        sequences.strip_location(src, target)
+        return {"path": target, "name": row["name"], "converted": False}
+    from . import classify
+
+    if classify.is_file_kind(row["kind"]):
+        return {"path": src, "name": row["name"], "converted": False}
     with open(src, "rb") as handle:
         clean = gpsscrub.scrub(handle.read())
     with open(target, "wb") as handle:

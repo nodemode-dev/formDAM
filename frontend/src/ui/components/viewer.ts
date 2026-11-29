@@ -500,6 +500,11 @@ export function mountViewer(host: HTMLElement): void {
     stopAudio();
     videoHolder.classList.remove("hidden");
     const video = h("video", { src: fileUrl(id), controls: true, autoplay: true, playsinline: true }) as HTMLVideoElement;
+    video.addEventListener("error", () => {
+      if (video.src.endsWith("/play")) return;
+      video.src = `/api/media/${id}/play`;
+      void video.play().catch(() => undefined);
+    }, { once: true });
     videoHolder.replaceChildren(video);
     viewerHooks.videoReady?.(video, id);
   }

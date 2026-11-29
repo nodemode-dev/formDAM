@@ -5,7 +5,7 @@ from typing import Optional, Tuple, Union
 from PIL import Image, ImageOps
 
 from .. import mediacodecs
-from . import rawdev
+from . import imagex, rawdev
 
 RAW_EXTS = {
     "dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "rwl", "pef",
@@ -100,6 +100,10 @@ def open_image(src: Source, name: str, max_long: Optional[int] = None, develop: 
                     img = _raw_full(raw, max_long, raw_opts)
         except Exception:
             return None
+    elif ext_of(name) in imagex.EXTRA_EXTS:
+        img = imagex.open_extra(src, name, max_long)
+        if img is None:
+            return None
     else:
         try:
             img = Image.open(io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src)
@@ -107,7 +111,9 @@ def open_image(src: Source, name: str, max_long: Optional[int] = None, develop: 
                 img.draft("RGB", (max_long * 2, max_long * 2))
             img = ImageOps.exif_transpose(img)
         except Exception:
-            return None
+            img = imagex.ffmpeg_still(src, ext_of(name))
+            if img is None:
+                return None
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
     if max_long and max(img.size) > max_long:
@@ -118,6 +124,8 @@ def open_image(src: Source, name: str, max_long: Optional[int] = None, develop: 
 def image_size(path: str, name: str) -> Optional[Tuple[int, int]]:
     if is_raw(name):
         return raw_size(path)
+    if ext_of(name) in imagex.EXTRA_EXTS:
+        return imagex.extra_size(path, name)
     mediacodecs.register()
     try:
         with Image.open(path) as img:

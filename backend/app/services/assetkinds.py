@@ -38,6 +38,7 @@ def _load() -> None:
     if _loaded["done"]:
         return
     _loaded["done"] = True
-    from . import projectfile
+    from . import projectfile, sequences
 
     register("project", projectfile.extract)
+    register("sequence", sequences.extract)

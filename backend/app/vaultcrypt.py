@@ -380,7 +380,7 @@ def _scrub(media_id: int) -> None:
     folder = os.path.join(cache_dir(), "thumbs")
     for path in glob.glob(os.path.join(glob.escape(folder), f"{media_id}_*")):
         _unlink(path)
-    for sub in ("render", "effects", "share", "listen"):
+    for sub in ("render", "effects", "share", "listen", "play"):
         for path in glob.glob(os.path.join(glob.escape(os.path.join(cache_dir(), sub)), f"{media_id}_*")):
             _unlink(path)
     faces = os.path.join(cache_dir(), "faces")
@@ -481,7 +481,7 @@ PLAIN_EXTRAS = ("wave", "preview", "card", "mesh", "pages", "page", "cues", "spe
 def _drop_plain_audio(media_id: int, sealing: bool = False) -> None:
     thumbs_dir = os.path.join(cache_dir(), "thumbs")
     tags = [tag for tag in PLAIN_EXTRAS if not (sealing and tag == "preview")]
-    patterns = ((os.path.join(cache_dir(), "listen"), f"{media_id}_*"),
+    patterns = ((os.path.join(cache_dir(), "listen"), f"{media_id}_*"), (os.path.join(cache_dir(), "play"), f"{media_id}_*"),
                 *((thumbs_dir, f"{media_id}_{tag}_*") for tag in tags),
                 *((thumbs_dir, f"{media_id}_{tag}[0-9]*") for tag in ("page",)))
     for folder, name in patterns:
@@ -617,7 +617,7 @@ def _scrub_vaulted() -> None:
     vaulted = {row["media_id"] for row in q("SELECT media_id FROM vault_items")}
     if not vaulted:
         return
-    for sub in ("thumbs", "listen"):
+    for sub in ("thumbs", "listen", "play"):
         folder = os.path.join(cache_dir(), sub)
         try:
             names = os.listdir(folder)

@@ -31,6 +31,7 @@ SORT_ALIAS = {"m.name COLLATE NOCASE": "name", "m.created_ts": "created_ts", "m.
 FLAGS = {
     "favorite": "m.favorite=1", "photo": "m.kind='image'", "video": "m.kind='video'", "audio": "m.kind='audio'",
     "project": "m.kind='project'", "has_preview": "m.preview_state=1",
+    "sequence": "m.kind='sequence'", "camera_raw_video": "m.subkind='camera_raw'",
     "cover_art": "m.has_cover=1", "lossless": "(m.audio_codec IN ('flac','alac','wavpack','ape','tta') OR m.audio_codec LIKE 'pcm%')",
     "screenshot": "m.is_screenshot=1", "screen_recording": "m.is_screen_rec=1", "raw": "m.is_raw=1",
     "live": "m.live_video_id IS NOT NULL", "panorama": "m.is_panorama=1", "selfie": "m.is_selfie=1",

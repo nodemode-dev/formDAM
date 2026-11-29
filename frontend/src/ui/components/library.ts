@@ -16,6 +16,7 @@ const FILTER_LABELS: Record<string, string> = {
   videos: "Videos",
   audio: "Audio",
   projects: "Form Projects",
+  sequences: "Image Sequences",
   screenshots: "Screenshots",
   screenrecs: "Screen Recordings",
   not_in_album: "Not in an Album",
@@ -72,9 +73,9 @@ export function mountLibrary(host: HTMLElement, filter: FilterName, isLibraryRoo
   const filterBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Filter" }, iconEl("sliders"));
   const menu = h("div", { class: "menu pop-surface hidden" });
   const menuAnchor = h("div", { class: "menu-anchor" }, filterBtn, menu);
-  const filterKeys: FilterName[] = ["all", "favorites", "photos", "videos", "audio", "projects", "screenshots", "not_in_album"];
+  const filterKeys: FilterName[] = ["all", "favorites", "photos", "videos", "audio", "projects", "sequences", "screenshots", "not_in_album"];
   const FILTER_ICONS: Partial<Record<FilterName, IconName>> = {
-    all: "library", favorites: "heart", photos: "image", videos: "video", audio: "audio", projects: "project",
+    all: "library", favorites: "heart", photos: "image", videos: "video", audio: "audio", projects: "project", sequences: "frames",
     screenshots: "screenshot", not_in_album: "albumOff",
   };
   for (const key of filterKeys) {
@@ -151,6 +152,7 @@ export function mountLibrary(host: HTMLElement, filter: FilterName, isLibraryRoo
       videos: state.summary.videos,
       audio: state.summary.audio,
       projects: state.summary.projects ?? 0,
+      sequences: state.summary.sequences ?? 0,
       screenshots: state.summary.screenshots,
       screenrecs: state.summary.screenrecs,
       recently_viewed: state.summary.recently_viewed,

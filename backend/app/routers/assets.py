@@ -1,9 +1,16 @@
+import os
+import secrets
+import subprocess
+
 from fastapi import APIRouter, HTTPException, Request
 
+from ..config import cache_dir
 from ..db import q1
-from ..services import classify, formapps
+from ..dedup.visual import ffmpeg_path
+from ..services import assetstore, assetwork, classify, formapps, libraryfs
 from .files import _path
 from .guard import ensure_visible
+from .revalidate import must_not_store, revalidated_file
 
 router = APIRouter()
 
@@ -33,11 +40,56 @@ def open_in_app(media_id: int, request: Request):
 
 @router.post("/media/{media_id}/previews/refresh")
 def refresh_preview(media_id: int, request: Request):
-    from ..services import assetwork
-
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     ensure_visible(row, request)
     if not classify.is_file_kind(row["kind"]):
         raise HTTPException(415, detail="Only files with a generated preview refresh it")
     assetwork.requeue(media_id)
     return {"ok": True}
+
+
+PLAY_VER = 1
+PLAY_TIMEOUT = 3600
+
+
+def play_path(media_id: int) -> str:
+    folder = os.path.join(cache_dir(), "play")
+    os.makedirs(folder, exist_ok=True)
+    return os.path.join(folder, f"{media_id}_v{PLAY_VER}.webm")
+
+
+def play_command(binary: str, src: str, out: str) -> list:
+    return [binary, "-hide_banner", "-loglevel", "error", "-y", "-i", src, "-map", "0:v:0", "-map", "0:a:0?",
+            "-vf", "scale='min(1280,iw)':-2", "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8",
+            "-b:v", "2500k", "-c:a", "libopus", "-b:a", "128k", "-f", "webm", out]
+
+
+@router.get("/media/{media_id}/play")
+def media_play(media_id: int, request: Request):
+    row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+    ensure_visible(row, request)
+    if row["kind"] != "video" or row["subkind"] == "camera_raw":
+        raise HTTPException(415, detail="Only videos ffmpeg can decode have a playable copy")
+    if must_not_store(row):
+        raise HTTPException(409, detail="Protected videos play from the original only")
+    binary = ffmpeg_path()
+    if not binary:
+        raise HTTPException(409, detail="ffmpeg is needed to play this format")
+    src = libraryfs.abs_path(row["rel_path"])
+    if not os.path.isfile(src):
+        raise HTTPException(404, detail="Original file missing on disk")
+    out = play_path(media_id)
+    if not os.path.isfile(out):
+        tmp = f"{out}.{secrets.token_hex(4)}.part"
+        try:
+            done = subprocess.run(play_command(binary, src, tmp), capture_output=True, timeout=PLAY_TIMEOUT)
+            if done.returncode != 0 or not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
+                raise HTTPException(500, detail="ffmpeg could not make a playable copy of this video")
+            os.replace(tmp, out)
+            if not assetstore.keep_if_plain(media_id, out):
+                raise HTTPException(409, detail="This item was protected while it was prepared")
+        except subprocess.TimeoutExpired as exc:
+            raise HTTPException(504, detail="Making a playable copy took too long") from exc
+        finally:
+            assetstore.discard(tmp)
+    return revalidated_file(request, out, "video/webm")
