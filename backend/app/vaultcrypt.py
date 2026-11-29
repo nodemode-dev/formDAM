@@ -617,27 +617,13 @@ def purge(media_id: int) -> None:
             _drop(item["blob"])
             ex("DELETE FROM vault_items WHERE media_id=?", (media_id,))
         _scrub(media_id)
-        from .services.extedit import edits_dir, work_dir
+        from .services.extedit import edits_dir, files_in_use, work_dir
 
-        kept = _edit_files_in_use(media_id)
+        kept = files_in_use(media_id)
         for folder in (edits_dir(), work_dir()):
             for path in glob.glob(os.path.join(glob.escape(folder), f"{media_id}-*")):
                 if os.path.basename(path) not in kept:
                     _unlink(path)
-
-
-def _edit_files_in_use(media_id: int) -> set:
-    names = set()
-    for row in q("SELECT edit_json FROM media WHERE id<>? AND edit_json LIKE '%external%'", (media_id,)):
-        try:
-            state = json.loads(row["edit_json"]) or {}
-        except ValueError:
-            continue
-        ext = state.get("external") if isinstance(state, dict) else None
-        name = os.path.basename(str((ext or {}).get("file") or "")) if isinstance(ext, dict) else ""
-        if name:
-            names.add(name)
-    return names
 
 
 def is_vaulted(media_id: int) -> bool:
