@@ -5,6 +5,7 @@ import re
 import struct
 import subprocess
 import tempfile
+import zlib
 from typing import Optional, Tuple, Union
 
 import numpy as np
@@ -22,6 +23,8 @@ EXTRA_EXTS = FFMPEG_STILLS | VECTOR
 DECODE_TIMEOUT = 120
 SVG_DEFAULT = 1024
 SVG_MAX = 4096
+SVG_INFLATE_CAP = 64 * 1024 * 1024
+STILL_SCALE = "scale=w='min(4096,iw)':h='min(4096,ih)':force_original_aspect_ratio=decrease"
 PSB_THUMB_IDS = (1036, 1033)
 SVG_TAG = re.compile(rb"<svg\b[^>]*>", re.IGNORECASE | re.DOTALL)
 SVG_ATTR = re.compile(rb'\b(width|height|viewBox)\s*=\s*["\']([^"\']*)["\']', re.IGNORECASE)
@@ -99,13 +102,13 @@ def tonemap(linear: np.ndarray) -> Image.Image:
 
 
 def _float_still(src: Source, ext: str) -> Optional[Image.Image]:
-    data = _run_ffmpeg(["-frames:v", "1", "-f", "image2pipe", "-c:v", "pfm", "-pix_fmt", "gbrpf32le", "pipe:1"], src, ext)
+    data = _run_ffmpeg(["-frames:v", "1", "-vf", STILL_SCALE, "-f", "image2pipe", "-c:v", "pfm", "-pix_fmt", "gbrpf32le", "pipe:1"], src, ext)
     pixels = parse_pfm(data) if data else None
     return tonemap(pixels) if pixels is not None else None
 
 
 def ffmpeg_still(src: Source, ext: str = "") -> Optional[Image.Image]:
-    data = _run_ffmpeg(["-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "pipe:1"], src, ext)
+    data = _run_ffmpeg(["-frames:v", "1", "-vf", STILL_SCALE, "-f", "image2pipe", "-c:v", "png", "pipe:1"], src, ext)
     if not data:
         return None
     try:
@@ -147,11 +150,9 @@ def psd_thumbnail(data: bytes) -> Optional[Image.Image]:
 def svg_size(data: bytes) -> Optional[Tuple[int, int]]:
     head = data[:8192]
     if head[:2] == b"\x1f\x8b":
-        import gzip
-
         try:
-            head = gzip.decompress(data)[:8192]
-        except OSError:
+            head = zlib.decompressobj(31).decompress(data, 8192)
+        except zlib.error:
             return None
     tag = SVG_TAG.search(head)
     if not tag:
@@ -235,6 +236,14 @@ def sanitise_svg(data: bytes) -> Optional[bytes]:
     return ET.tostring(root)
 
 
+def gunzip_capped(data: bytes, cap: int) -> bytes:
+    inflater = zlib.decompressobj(31)
+    plain = inflater.decompress(data, cap + 1)
+    if len(plain) > cap or inflater.unconsumed_tail:
+        raise ValueError("this SVGZ expands past the size limit")
+    return plain
+
+
 def render_svg(data: bytes, max_long: Optional[int]) -> Optional[Image.Image]:
     try:
         import resvg_py
@@ -247,14 +256,12 @@ def render_svg(data: bytes, max_long: Optional[int]) -> Optional[Image.Image]:
     with tempfile.TemporaryDirectory(prefix="dam-svg-") as empty:
         try:
             if data[:2] == b"\x1f\x8b":
-                import gzip
-
-                data = gzip.decompress(data)
+                data = gunzip_capped(data, SVG_INFLATE_CAP)
             safe = sanitise_svg(data)
             if safe is None:
                 return None
             png = resvg_py.svg_to_bytes(svg_string=safe.decode("utf-8", "replace"), width=width, resources_dir=empty)
-        except (ValueError, OSError, UnicodeError) as exc:
+        except (ValueError, OSError, UnicodeError, zlib.error, EOFError, RecursionError) as exc:
             logger.info("svg render failed: %s", exc)
             return None
     try:

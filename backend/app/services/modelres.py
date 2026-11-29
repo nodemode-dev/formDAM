@@ -27,6 +27,7 @@ MAX_FACES = 4_000_000
 MAX_COUNT = 5_000_000
 REQUEST_READ = 64 * 1024 * 1024
 MAX_FACE_VERTS = 4096
+STL_VERTEX = re.compile(r"vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)")
 MAX_PRIMITIVES = 4096
 MAX_MESHES = 4096
 BACKGROUND = (30, 28, 24)
@@ -73,11 +74,15 @@ def read_stl(data: bytes) -> Mesh:
     if len(data) >= 84:
         count = struct.unpack_from("<I", data, 80)[0]
         if 84 + count * 50 == len(data):
+            if count > MAX_FACES:
+                raise ModelError("This STL file has more triangles than formDAM previews")
             rec = np.frombuffer(data, dtype=np.dtype([("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")]), count=count, offset=84)
             verts = rec["v"].reshape(-1, 3).astype(np.float32)
             return Mesh(verts, np.arange(len(verts), dtype=np.int64).reshape(-1, 3), {"format": "STL (binary)"})
     text = data.decode("latin-1")
-    found = re.findall(r"vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)", text)
+    found = [m.groups() for m in islice(STL_VERTEX.finditer(text), MAX_VERTS + 1)]
+    if len(found) > MAX_VERTS:
+        raise ModelError("This STL file has more triangles than formDAM previews")
     if not found or len(found) % 3:
         raise ModelError("No triangles in this STL file")
     verts = np.array(found, dtype=np.float32)
@@ -131,7 +136,10 @@ def _ply_header(data: bytes) -> Tuple[str, List[Tuple[str, int, List[List[str]]]
         if parts[0] == "format":
             fmt = parts[1]
         elif parts[0] == "element":
-            elements.append((parts[1], int(parts[2]), []))
+            count = int(parts[2])
+            if not 0 <= count <= MAX_FACES:
+                raise ModelError("This PLY file is larger than formDAM previews")
+            elements.append((parts[1], count, []))
         elif parts[0] == "property" and elements:
             elements[-1][2].append(parts[1:])
     return fmt, elements, body
@@ -147,12 +155,16 @@ def read_ply(data: bytes) -> Mesh:
             rows = [ln.split() for ln in lines[at:at + count]]
             at += count
             if name == "vertex":
+                if count > MAX_VERTS:
+                    raise ModelError("This PLY file is larger than formDAM previews")
                 keys = [p[-1] for p in props]
                 cols = [keys.index(k) for k in ("x", "y", "z")]
                 verts = np.array([[float(r[c]) for c in cols] for r in rows if len(r) >= 3], dtype=np.float32)
             elif name == "face":
                 for r in rows:
-                    n = int(r[0])
+                    n = int(r[0]) if r else 0
+                    if not 0 <= n <= MAX_FACE_VERTS or len(faces) + n > MAX_FACES:
+                        raise ModelError("This PLY file is larger than formDAM previews")
                     faces.extend(_fan([int(v) for v in r[1:1 + n]]))
     else:
         order = "<" if fmt == "binary_little_endian" else ">"
@@ -162,6 +174,8 @@ def read_ply(data: bytes) -> Mesh:
                 block = np.frombuffer(data, dtype=dtype, count=count, offset=pos)
                 pos += dtype.itemsize * count
                 if name == "vertex":
+                    if count > MAX_VERTS:
+                        raise ModelError("This PLY file is larger than formDAM previews")
                     verts = np.stack([block["x"], block["y"], block["z"]], axis=1).astype(np.float32)
                 continue
             if name != "face" or len(props) != 1:
@@ -170,6 +184,8 @@ def read_ply(data: bytes) -> Mesh:
             csize, isize = np.dtype(count_t).itemsize, np.dtype(index_t).itemsize
             for _ in range(count):
                 n = int(np.frombuffer(data, dtype=count_t, count=1, offset=pos)[0])
+                if not 0 <= n <= MAX_FACE_VERTS or pos + csize + n * isize > len(data) or len(faces) + n > MAX_FACES:
+                    raise ModelError("This PLY file is larger than formDAM previews or ends early")
                 idx = np.frombuffer(data, dtype=index_t, count=n, offset=pos + csize).tolist()
                 pos += csize + n * isize
                 faces.extend(_fan(idx))

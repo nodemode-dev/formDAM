@@ -110,6 +110,8 @@ def open_image(src: Source, name: str, max_long: Optional[int] = None, develop: 
             if max_long:
                 img.draft("RGB", (max_long * 2, max_long * 2))
             img = ImageOps.exif_transpose(img)
+        except Image.DecompressionBombError:
+            return None
         except Exception:
             img = imagex.ffmpeg_still(src, ext_of(name))
             if img is None:

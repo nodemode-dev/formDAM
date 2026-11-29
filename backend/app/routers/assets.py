@@ -110,6 +110,8 @@ def _original_bytes(row) -> bytes:
 
     sealed = vaultcrypt.opener(row)
     if sealed is not None:
+        if sealed.size > assetstore.MAX_READ:
+            raise HTTPException(404, detail="Original file missing on disk or too large to read here")
         return sealed.read_all()
     path = libraryfs.abs_path(row["rel_path"])
     data = assetstore.read_capped(path)
@@ -127,10 +129,16 @@ def media_lottie(media_id: int, request: Request):
     from ..services import lottieres
 
     row = _resource_row(media_id, request, "lottie")
-    data, _ = lottieres.load_bytes(_original_bytes(row))
-    if data is None:
+    try:
+        data, _ = lottieres.load_bytes(_original_bytes(row))
+        clean = lottieres.sanitise(data) if data is not None else None
+    except HTTPException:
+        raise
+    except Exception:
+        clean = None
+    if clean is None:
         raise HTTPException(422, detail="No Lottie animation in this file")
-    return _json_response(lottieres.sanitise(data), must_not_store(row))
+    return _json_response(clean, must_not_store(row))
 
 
 @router.get("/media/{media_id}/cues")
@@ -189,7 +197,12 @@ def media_mesh(media_id: int, request: Request):
     guarded = must_not_store(row)
     mesh = None if guarded else assetstore.load_json(media_id, "mesh")
     if mesh is None and guarded and (row["size"] or 0) <= modelres.REQUEST_READ:
-        mesh = modelres.mesh_from_bytes(_original_bytes(row), (row["subkind"] or "").lower())
+        try:
+            mesh = modelres.mesh_from_bytes(_original_bytes(row), (row["subkind"] or "").lower())
+        except HTTPException:
+            raise
+        except Exception:
+            mesh = None
     if mesh is None:
         raise HTTPException(404, detail="No viewable mesh for this model")
     return _json_response(mesh, guarded)

@@ -8,6 +8,7 @@ from ..config import library_root
 from ..db import ex, q, q1, reset_thread_conn
 from . import assetkinds, assetstore, classify, libraryfs
 
+INT_LIMIT = 2 ** 31 - 1
 logger = logging.getLogger(__name__)
 
 PENDING, DONE, NONE = 0, 1, 2
@@ -33,21 +34,21 @@ def _clean_text(text: Optional[str]) -> Optional[str]:
     if text is None:
         return None
     flat = " ".join(text.split())
-    return flat[:MAX_TEXT]
+    return _text(flat[:MAX_TEXT])
 
 
 def _store(row, found: assetkinds.Extract) -> None:
     media_id = row["id"]
     sets = ["asset_json=?", "pages=?", "preview_state=?"]
-    vals: List[Any] = [json.dumps(found.meta, separators=(",", ":"), default=str), found.pages,
+    vals: List[Any] = [json.dumps(found.meta, separators=(",", ":"), default=str), _bounded(found.pages),
                        DONE if found.preview is not None else NONE]
     for column, value in (("width", found.width), ("height", found.height), ("duration", found.duration)):
         if value is not None:
             sets.append(f"{column}=?")
-            vals.append(value)
+            vals.append(_bounded(value))
     if found.title and not row["title"]:
         sets.append("title=?")
-        vals.append(found.title[:300])
+        vals.append(_text(found.title[:300]))
     if found.text is not None:
         sets.append("ocr_text=?")
         vals.append(_clean_text(found.text))
@@ -55,6 +56,22 @@ def _store(row, found: assetkinds.Extract) -> None:
         sets += ["created_ts=?", "created_src=?"]
         vals += [found.created_ts, "file"]
     ex(f"UPDATE media SET {', '.join(sets)} WHERE id=?", (*vals, media_id))
+
+
+def _bounded(value: Any) -> Any:
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if number != number or not -INT_LIMIT <= number <= INT_LIMIT:
+        return None
+    return int(value) if isinstance(value, int) else number
+
+
+def _text(value: str) -> str:
+    return value.encode("utf-8", "replace").decode("utf-8")
 
 
 def process(media_id: int) -> bool:
@@ -74,9 +91,14 @@ def process(media_id: int) -> bool:
             found = assetkinds.Extract(meta={"error": "This file could not be read"})
     if found.preview is not None and assetstore.save_image(media_id, found.preview) is None:
         found = assetkinds.Extract(**{**found.__dict__, "preview": None})
-    for tag, value in found.extras.items():
-        assetstore.save_json(media_id, tag, value)
-    _store(row, found)
+    try:
+        for tag, value in found.extras.items():
+            assetstore.save_json(media_id, tag, value)
+        _store(row, found)
+    except Exception as exc:
+        logger.warning("preview for item %s could not be stored: %s", media_id, exc)
+        ex("UPDATE media SET asset_json=?, preview_state=? WHERE id=?",
+           (json.dumps({"error": "This file could not be read"}), NONE, media_id))
     return True
 
 

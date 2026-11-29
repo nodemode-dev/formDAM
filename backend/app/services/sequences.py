@@ -16,6 +16,7 @@ from .assetkinds import Extract
 FRAME_NAME = re.compile(r"^(?P<prefix>.*?)(?P<num>\d+)\.(?P<ext>[A-Za-z0-9]+)$")
 MIN_FRAMES = {"exr": 2, "dpx": 2, "png": 10, "tif": 10, "tiff": 10}
 DEFAULT_RATE = 24.0
+RENDER_PAD = 4
 SEQUENCE_MIME = "application/zip"
 EXR_MAGIC = b"\x76\x2f\x31\x01"
 EXR_HEADER_CAP = 1 << 16
@@ -52,6 +53,21 @@ def _accepts(ext: str, numbers: Sequence[int]) -> bool:
     return numbers[-1] - numbers[0] + 1 == len(numbers)
 
 
+def _looks_rendered(pad: int, frames: Sequence[str]) -> bool:
+    if pad < RENDER_PAD:
+        return False
+    sizes = set()
+    for path in frames:
+        try:
+            with Image.open(path) as img:
+                sizes.add(img.size)
+        except Exception:
+            return False
+        if len(sizes) > 1:
+            return False
+    return True
+
+
 def group(folder: str, names: Sequence[str]) -> Tuple[List[FrameSequence], List[str]]:
     buckets: Dict[Tuple[str, str, int], List[Tuple[int, str]]] = {}
     for name in names:
@@ -69,6 +85,8 @@ def group(folder: str, names: Sequence[str]) -> Tuple[List[FrameSequence], List[
         if len(set(numbers)) != len(numbers) or not _accepts(ext, numbers):
             continue
         frames = tuple(os.path.join(folder, n) for _, n in members)
+        if ext not in ("exr", "dpx") and not _looks_rendered(pad, frames):
+            continue
         found.append(FrameSequence(folder, prefix, ext, pad, frames, numbers))
         used.update(n for _, n in members)
     return found, [n for n in names if n not in used]
@@ -78,7 +96,7 @@ def pack(seq: FrameSequence, dest_dir: str) -> str:
     target = os.path.join(dest_dir, seq.label())
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
         for path in seq.frames:
-            stamp = time.localtime(max(os.path.getmtime(path), 315532800))[:6]
+            stamp = max(time.localtime(os.path.getmtime(path))[:6], (1980, 1, 1, 0, 0, 0))
             info = zipfile.ZipInfo(os.path.basename(path), date_time=stamp)
             info.compress_type = zipfile.ZIP_STORED
             with open(path, "rb") as src, archive.open(info, "w", force_zip64=True) as out:

@@ -156,17 +156,23 @@ def png_frames(folder, count, start=1001, size=(24, 16), color=(10, 200, 10)):
         Image.new("RGB", size, color).save(folder / f"shot_{n:04d}.png")
 
 
-def test_sequence_grouping_rules():
+def test_sequence_grouping_rules(tmp_path):
     from app.services import sequences
 
     names = [f"render.{n:04d}.exr" for n in (1, 2, 5)] + [f"IMG_{n}.png" for n in (1, 2, 3)] + ["notes.txt"]
     groups, singles = sequences.group("/f", names)
     assert len(groups) == 1 and groups[0].numbers == (1, 2, 5) and groups[0].label() == "render.[0001-0005].exr.zip"
     assert sorted(singles) == ["IMG_1.png", "IMG_2.png", "IMG_3.png", "notes.txt"]
-    groups, _ = sequences.group("/f", [f"f{n:03d}.png" for n in range(1, 13)])
+    for n in range(1, 13):
+        Image.new("RGB", (8, 6)).save(tmp_path / f"f{n:04d}.png")
+        Image.new("RGB", (8, 6)).save(tmp_path / f"scan{n:03d}.png")
+        Image.new("RGB", (8, 6 + n % 2)).save(tmp_path / f"mixed{n:04d}.png")
+    frames = [f"f{n:04d}.png" for n in range(1, 13)]
+    groups, _ = sequences.group(str(tmp_path), frames)
     assert len(groups) == 1 and groups[0].first == 1 and groups[0].last == 12
-    groups, _ = sequences.group("/f", [f"f{n:03d}.png" for n in range(1, 13) if n != 6])
-    assert groups == []
+    assert sequences.group(str(tmp_path), [f for f in frames if f != "f0006.png"])[0] == []
+    assert sequences.group(str(tmp_path), [f"scan{n:03d}.png" for n in range(1, 13)])[0] == []
+    assert sequences.group(str(tmp_path), [f"mixed{n:04d}.png" for n in range(1, 13)])[0] == []
 
 
 @needs_ffmpeg

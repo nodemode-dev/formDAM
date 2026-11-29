@@ -19,6 +19,8 @@ NAMED_BINARY = {".ase"}
 MAX_DEPTH = zipsafe.MAX_DEPTH
 XMP_GPS_VALUE = re.compile(rb"GPS(?:Dest)?(?:Latitude|Longitude)[\"']?\s*(?:=\s*[\"']\s*[^\"'\s]|>\s*[^<\s]|:\s*[\"']?\s*[^\"'\s,}\]])",
                            re.IGNORECASE)
+JSON_LATLON = re.compile(rb"[\"'](?:lat|latitude|lon|lng|long|longitude)[\"']\s*:\s*[\"']?\s*-?\d", re.IGNORECASE)
+EXR_TEXT_SCAN = 1 << 16
 Source = Union[str, bytes]
 
 
@@ -108,10 +110,14 @@ def raster_located(data: bytes) -> Optional[bool]:
 def text_located(data: bytes) -> bool:
     if XMP_GPS_VALUE.search(data):
         return True
-    for codec in ("utf-16-le", "utf-16-be"):
-        wide = data[: len(data) - len(data) % 2].decode(codec, "ignore").encode("utf-8", "ignore")
-        if XMP_GPS_VALUE.search(wide):
-            return True
+    if JSON_LATLON.search(data):
+        return True
+    for start in (0, 1):
+        body = data[start:]
+        for codec in ("utf-16-le", "utf-16-be"):
+            wide = body[: len(body) - len(body) % 2].decode(codec, "ignore").encode("utf-8", "ignore")
+            if XMP_GPS_VALUE.search(wide):
+                return True
     return False
 
 
@@ -125,7 +131,7 @@ def clean_member(name: str, data: bytes, depth: int = 0, budget: Optional[zipsaf
         return out.getvalue()
     if ext == ".exr":
         clean = wipe_exr(data)
-        if exr_located(clean):
+        if exr_located(clean) or text_located(clean[:EXR_TEXT_SCAN]):
             raise LocationRemains(f"{name} still carries a location")
         return clean
     if ext == ".dpx":
@@ -205,7 +211,8 @@ def strip_zip(src: Source, dest: str) -> None:
 def _is_zip(src: Source) -> bool:
     if isinstance(src, (bytes, bytearray)):
         return bytes(src[:4]) == b"PK\x03\x04"
-    return zipfile.is_zipfile(src)
+    with open(src, "rb") as handle:
+        return handle.read(4) == b"PK\x03\x04"
 
 
 def strip_file(row, src: Source, dest: str) -> None:
@@ -230,7 +237,9 @@ def strip_file(row, src: Source, dest: str) -> None:
             raise LocationRemains("location could not be removed from this file")
         if row["lat"] is not None and not verified and not (raster and found is False and raster_located(clean) is False):
             raise LocationRemains("this item has a location and the file cannot be shown to be free of it")
-    except (LocationRemains, zipfile.BadZipFile, OSError):
+    except Exception as exc:
         if os.path.exists(dest):
             os.remove(dest)
-        raise
+        if isinstance(exc, (LocationRemains, OSError)):
+            raise
+        raise LocationRemains(f"this file could not be checked for a location ({type(exc).__name__})") from exc

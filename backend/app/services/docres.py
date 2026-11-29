@@ -51,7 +51,11 @@ class _Zip:
     def __init__(self, path: str):
         self.archive = zipfile.ZipFile(path)
         self.budget = zipsafe.Budget(total_cap=XML_CAP * 4, member_cap=XML_CAP)
-        self.names = {info.filename: info for info in zipsafe.members(self.archive, self.budget)}
+        try:
+            self.names = {info.filename: info for info in zipsafe.members(self.archive, self.budget)}
+        except Exception:
+            self.archive.close()
+            raise
 
     def read(self, name: str) -> Optional[str]:
         from . import safexml
@@ -264,9 +268,20 @@ def xlsx(path: str, row: Dict[str, Any]) -> Extract:
                    text=_cap(" ".join(sheets + words)), preview=table_image(_sheet_grid(cells, shown)))
 
 
+def _whole_utf8(raw: bytes) -> bytes:
+    cut = len(raw)
+    while cut > max(0, len(raw) - 4) and raw[cut - 1] & 0xC0 == 0x80:
+        cut -= 1
+    if cut > 0 and raw[cut - 1] >= 0xC0:
+        cut -= 1
+    return raw[:cut]
+
+
 def _read_text(path: str) -> str:
     with open(path, "rb") as handle:
         raw = handle.read(MAX_PLAIN)
+    if len(raw) == MAX_PLAIN:
+        raw = _whole_utf8(raw)
     for codec in ("utf-8-sig", "utf-16"):
         try:
             if codec == "utf-16" and raw[:2] not in (b"\xff\xfe", b"\xfe\xff"):
@@ -283,7 +298,10 @@ def delimited(path: str, row: Dict[str, Any]) -> Extract:
         dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
     except csv.Error:
         dialect = csv.excel_tab if path.lower().endswith(".tsv") else csv.excel
-    rows = list(csv.reader(io.StringIO(text), dialect))
+    try:
+        rows = list(csv.reader(io.StringIO(text), dialect))
+    except csv.Error:
+        return plain(path, row)
     columns = max((len(r) for r in rows), default=0)
     grid = [r[:TABLE_COLS] + [""] * (TABLE_COLS - len(r[:TABLE_COLS])) for r in rows[:TABLE_ROWS]]
     meta = {"format": "CSV", "rows": len(rows), "columns": columns, "header": rows[0][:30] if rows else []}
