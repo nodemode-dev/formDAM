@@ -1,5 +1,18 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### services/pdfstrip.py, pdfimages.py · PDF clean copies: attachments, late JPEG segments, JPEG 2000, coverage
+- refers-to: pdfstrip DROPPED_KEYS (/AF, /EF, /EmbeddedFiles), _drop_attachment_notes, verify (returns coverage), fully_checked, _known_streams, _check_stream container magic, _check_coded_image; pdfimages (new) strip_jpeg, jpx_clean, codestream_clean, ImageUnchecked; filestrip strip_file _pdf_covered; tests/test_formats_extra.py attachments, late JPEG segments, JPEG 2000
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+Review of the first PDF clean copy found four gaps. Attachments had been found by /Type /EmbeddedFile, which is optional; the clean copy now has no attachments at all: the /EmbeddedFiles name tree, every /EF and /AF entry and every FileAttachment annotation are removed, and the check refuses any that remain. Every other stream that is not a coded image is decoded and refused when it starts like a JPEG, PNG, TIFF, ZIP, PDF, RIFF, GIF, JPEG 2000 or ISO-BMFF file, so a file smuggled under an unknown key cannot pass as content.
+
+JPEG segments were dropped only before the first scan. strip_jpeg (now in pdfimages) walks the whole marker stream, entropy-coded data included (stuffed bytes and restart markers skipped), drops every APPn and COM segment after the first scan, and stops at the first EOI, so data after it is gone; a stream that ends early is refused.
+
+JPEG 2000 bytes had only been searched as text. A JPX image now passes only as a raw codestream or a JP2 file whose top-level boxes are signature, ftyp, rreq, jp2h and jp2c (no uuid, xml, Exif or other boxes), whose codestream main and tile-part headers parse to the end, and whose bytes carry no GPS value. Codestream comments stay allowed (OpenJPEG writes one into every file it makes) and are covered by the text search.
+
+verify now reports whether it understood every stream: page content and form streams, embedded fonts and ToUnicode maps, patterns, shadings, CMaps, ICC profiles, and images that are not JPEG 2000. strip_file lets a PDF row with a stored location leave without it only when the copy is fully understood; otherwise (a JPEG 2000 image, an unknown stream) such a row is still refused, while a row without a location may leave.
+
 ### services/pdfstrip.py, filestrip.py · PDFs leave as a checked clean copy
 - refers-to: pdfstrip (new) clean_pdf, strip_jpeg, verify, DECODE_CAP, MAX_OBJECTS; filestrip clean_member PDF branch, strip_file verified; requirements.txt and requirements_macos.txt pypdf 7.2.0; tests/test_formats_extra.py located_pdf and the three PDF tests
 - kind: fix

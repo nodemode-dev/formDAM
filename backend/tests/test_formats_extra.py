@@ -427,6 +427,100 @@ def test_encrypted_pdfs_are_refused(tmp_path):
         assert not dest.exists()
 
 
+def pdf_with(tmp_path, build):
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(200, 200)
+    build(writer, page)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+def image_xobject(writer, page, data, filt, size=16):
+    from pypdf.generic import DictionaryObject, NameObject, NumberObject, StreamObject
+
+    image = StreamObject()
+    image._data = data
+    image.update({NameObject("/Type"): NameObject("/XObject"), NameObject("/Subtype"): NameObject("/Image"),
+                  NameObject("/Width"): NumberObject(size), NameObject("/Height"): NumberObject(size),
+                  NameObject("/ColorSpace"): NameObject("/DeviceRGB"), NameObject("/BitsPerComponent"): NumberObject(8),
+                  NameObject("/Filter"): NameObject(filt)})
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): writer._add_object(image)})})
+
+
+def test_pdf_attachments_are_removed_and_unknown_embedded_files_refused(tmp_path):
+    from pypdf import PdfReader
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, TextStringObject
+
+    from app.services import filestrip
+
+    photo = located_jpeg(tmp_path / "photo.jpg").read_bytes()
+
+    def attach(writer, page):
+        writer.add_attachment("photo.jpg", photo)
+        held = DecodedStreamObject()
+        held.set_data(photo)
+        held[NameObject("/Type")] = NameObject("/EmbeddedFile")
+        spec = DictionaryObject({NameObject("/Type"): NameObject("/Filespec"), NameObject("/F"): TextStringObject("p.jpg"),
+                                 NameObject("/EF"): DictionaryObject({NameObject("/F"): writer._add_object(held)})})
+        note = DictionaryObject({NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject("/FileAttachment"),
+                                 NameObject("/Rect"): ArrayObject(), NameObject("/FS"): writer._add_object(spec)})
+        page[NameObject("/Annots")] = ArrayObject([writer._add_object(note)])
+
+    clean = filestrip.clean_member("a.pdf", pdf_with(tmp_path, attach))
+    reader = PdfReader(io.BytesIO(clean))
+    assert reader.attachments == {} and b"Exif" not in clean and b"EmbeddedFile" not in clean
+    assert reader.pages[0].get("/Annots", []) == []
+
+    def smuggle(writer, page):
+        blob = DecodedStreamObject()
+        blob.set_data(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+        page[NameObject("/Extra")] = writer._add_object(blob)
+
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.clean_member("a.pdf", pdf_with(tmp_path, smuggle))
+
+
+def test_jpeg_segments_after_the_first_scan_are_dropped(tmp_path):
+    from app.services import filestrip, pdfimages
+
+    plain = io.BytesIO()
+    Image.new("RGB", (24, 24), (10, 120, 30)).save(plain, "JPEG", progressive=True)
+    data = plain.getvalue()
+    late = b"\xff\xe1" + struct.pack(">H", 2 + 18) + b"Exif\x00\x00GPSLatitude!" + b"\xff\xfe\x00\x06note"
+    scan = data.index(b"\xff\xda")
+    second = data.index(b"\xff\xc4", scan) if b"\xff\xc4" in data[scan:] else data.rindex(b"\xff\xd9")
+    hidden = data[:second] + late + data[second:] + b"\xff\xd8\xff\xe1trailing"
+    clean = pdfimages.strip_jpeg(hidden)
+    assert b"Exif" not in clean and b"note" not in clean and b"trailing" not in clean
+    assert Image.open(io.BytesIO(clean)).size == (24, 24) and filestrip.raster_located(clean) is False
+    with pytest.raises(pdfimages.ImageUnchecked):
+        pdfimages.strip_jpeg(data[:scan + 20])
+
+
+def test_jpeg_2000_images_pass_only_with_plain_boxes_and_never_vouch_for_a_location(tmp_path):
+    from app.services import filestrip
+
+    coded = io.BytesIO()
+    Image.new("RGB", (16, 16), (9, 9, 9)).save(coded, "JPEG2000")
+    jp2 = coded.getvalue()
+    tagged = jp2 + struct.pack(">I4s", 8 + 12, b"xml ") + b"<x>tagged</x"
+    broken = jp2[:40]
+    for data in (tagged, broken):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p, d=data: image_xobject(w, p, d, "/JPXDecode")))
+    good = pdf_with(tmp_path, lambda w, p: image_xobject(w, p, jp2, "/JPXDecode"))
+    dest = tmp_path / "j.pdf"
+    filestrip.strip_file({"kind": "document", "lat": None, "name": "j.pdf"}, good, str(dest))
+    assert dest.exists()
+    dest.unlink()
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.strip_file({"kind": "document", "lat": 51.5, "name": "j.pdf"}, good, str(dest))
+    assert not dest.exists()
+
+
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
     from app.services import filestrip, gallerysvc
 
