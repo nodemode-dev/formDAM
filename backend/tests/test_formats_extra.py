@@ -331,7 +331,13 @@ def test_file_kinds_fail_closed_on_location(tmp_path):
     assert gpsscrub.has_gps(str(probe)) is False
     plain = tmp_path / "notes.srt"
     plain.write_text("1\n00:00:01,000 --> 00:00:02,000\nhello\n")
-    filestrip.strip_file({"kind": "resource", "lat": 10.0, "name": "notes.srt"}, str(plain), str(tmp_path / "n.srt"))
+    with pytest.raises(filestrip.LocationRemains):
+        filestrip.strip_file({"kind": "resource", "lat": 10.0, "name": "notes.srt"}, str(plain), str(tmp_path / "n.srt"))
+    assert not os.path.exists(tmp_path / "n.srt")
+    filestrip.strip_file({"kind": "resource", "lat": None, "name": "notes.srt"}, str(plain), str(tmp_path / "n.srt"))
+    clean_jpg = tmp_path / "clean.jpg"
+    Image.new("RGB", (8, 8)).save(clean_jpg)
+    filestrip.strip_file({"kind": "resource", "lat": 5.0, "name": "clean.jpg"}, str(clean_jpg), str(tmp_path / "c.jpg"))
     blob = tmp_path / "scene.bin"
     blob.write_bytes(b"\x00\x01binary")
     for lat in (None, 1.0):
@@ -364,6 +370,14 @@ def test_pdf_metadata_streams_are_inflated_and_checked(tmp_path):
         filestrip.clean_member("plan.pdf", located)
     with pytest.raises(filestrip.LocationRemains):
         filestrip.strip_file({"kind": "document", "lat": None, "name": "plan.pdf"}, located, str(tmp_path / "p.pdf"))
+    plain = b"%PDF-1.4\n1 0 obj << /Length 5 >>\nstream\nhello\nendstream\nendobj\n%%EOF\n"
+    assert filestrip.clean_member("a.pdf", plain) == plain
+    for bad in (plain.replace(b"/Length 5", b"/Filter /LZWDecode /Length 5"),
+                plain.replace(b"/Length 5", b"/Filter /FlateDecode /Length 5"),
+                plain.replace(b"/Length 5", b"/Filter [/ASCII85Decode /FlateDecode] /Length 5"),
+                plain.replace(b"%%EOF", b"trailer << /Encrypt 9 0 R >>\n%%EOF")):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", bad)
 
 
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):

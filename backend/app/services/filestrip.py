@@ -183,24 +183,50 @@ def _font_tables(data: bytes) -> bytes:
         raise LocationRemains("a font's tables could not be read") from exc
 
 
-def pdf_located(data: bytes) -> bool:
+PDF_FILTER = re.compile(rb"/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+)")
+PDF_ENCRYPT = re.compile(rb"/Encrypt\s")
+
+
+def _pdf_filters(head: bytes) -> List[bytes]:
+    start = head.rfind(b" obj")
+    found = PDF_FILTER.search(head[start if start >= 0 else 0:])
+    if not found:
+        return []
+    return re.findall(rb"/([A-Za-z0-9]+)", found.group(1))
+
+
+def _inflate(body: bytes, budget: int) -> bytes:
     import zlib
 
+    inflater = zlib.decompressobj()
+    try:
+        plain = inflater.decompress(body, budget + 1)
+    except zlib.error as exc:
+        raise LocationRemains("a PDF stream could not be decoded") from exc
+    if len(plain) > budget or inflater.unconsumed_tail:
+        raise LocationRemains("a PDF stream expands past the size limit")
+    if not inflater.eof:
+        raise LocationRemains("a PDF stream ends early")
+    return plain
+
+
+def pdf_located(data: bytes) -> bool:
+    if PDF_ENCRYPT.search(data):
+        raise LocationRemains("an encrypted PDF cannot be checked for a location")
     if text_located(data):
         return True
     budget = PDF_STREAM_CAP
     for match in PDF_STREAM.finditer(data):
         body = match.group(1)
-        if body[:2] == b"\xff\xd8" and raster_located(body) is not False:
-            return True
-        try:
-            inflater = zlib.decompressobj()
-            plain = inflater.decompress(body, budget)
-        except zlib.error:
+        filters = _pdf_filters(data[max(0, match.start() - 4096):match.start()])
+        if filters == [b"DCTDecode"]:
+            if raster_located(body) is not False:
+                return True
             continue
+        if filters not in ([], [b"FlateDecode"], [b"Fl"]):
+            raise LocationRemains("a PDF stream uses an encoding formDAM cannot check")
+        plain = _inflate(body, budget) if filters else body
         budget -= len(plain)
-        if budget <= 0:
-            return True
         if text_located(plain) or (plain[:2] == b"\xff\xd8" and raster_located(plain) is not False):
             return True
     return False
@@ -243,9 +269,16 @@ def strip_file(row, src: Source, dest: str) -> None:
         else:
             with open(src, "rb") as handle:
                 data = handle.read()
-        clean = clean_member(row["name"] if "name" in row.keys() else os.path.basename(dest), data)
+        name = row["name"] if "name" in row.keys() else os.path.basename(dest)
+        clean = clean_member(name, data)
         with open(dest, "wb") as handle:
             handle.write(clean)
+        found = gpsscrub.has_gps(dest)
+        raster = os.path.splitext(name)[1].lower() in RASTER_MEMBERS
+        if found is True:
+            raise LocationRemains("location could not be removed from this file")
+        if row["lat"] is not None and not (raster and found is False and raster_located(clean) is False):
+            raise LocationRemains("this item has a location and the file cannot be shown to be free of it")
     except (LocationRemains, zipfile.BadZipFile, OSError):
         if os.path.exists(dest):
             os.remove(dest)
