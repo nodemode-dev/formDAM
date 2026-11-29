@@ -30,6 +30,10 @@ def start_import(body: ImportIn):
     targets = [t for t in targets if os.path.exists(t)]
     if not targets:
         raise HTTPException(404, detail="That path does not exist. Check for typos.")
+    from ..services import plainscan
+
+    for target in targets:
+        plainscan.remember_folder(target, "import")
 
     def run(state: Dict[str, Any]) -> None:
         counts = {"found": 0, "imported": 0, "duplicates": 0, "skipped": 0, "failed": 0}

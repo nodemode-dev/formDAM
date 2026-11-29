@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/plaincopies.ts · Settings > Vault: plain copies of protected items
+- refers-to: plaincopies.ts (new) plainCopiesPanel, confirmMove; settings.ts vault pane; styles/app.css .plain-copies, .plain-copy, .plain-copy-path
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+The Vault & Keychain pane gains a section for the plain-copy scan. Show Plain Copies (after the vault gate) lists what the scan found, each with its path and the item it matches, with Move into Vault and Ignore; Move asks first and says the file is checked against the protected copy, removed from its folder and put back there on restore. Scan Again runs the scan and reloads the list. The list appears only after a click, so nothing arrives late into a laid-out pane.
+
 ### ui/components/flatten.ts · ask before flattening a PDF
 - refers-to: flatten.ts (new) offerFlatten, flattenText; outputs.ts runExport; packages.ts the create step; sharing.ts writeGallery; engine/types.ts JobState.flattenable; styles/app.css .flatten-list; tests/flatten.test.ts
 - kind: feature

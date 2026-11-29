@@ -235,6 +235,9 @@ def browse_disk(path: str = Query("", max_length=4000)):
     target = os.path.abspath(os.path.expanduser(path or "~"))
     if not os.path.isdir(target):
         raise HTTPException(404, detail="That folder does not exist")
+    from ..services import plainscan
+
+    plainscan.remember_folder(target, "disk")
     dirs, files = [], []
     guard = fsthumbs.ProtectedIndex()
     try:

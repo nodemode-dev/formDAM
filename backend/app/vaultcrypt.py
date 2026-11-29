@@ -626,6 +626,11 @@ def purge(media_id: int) -> None:
                     _unlink(path)
 
 
+def sealed_for(media_id: int) -> Optional[Sealed]:
+    item = _item(media_id)
+    return Sealed(_blob(item["blob"]), _open_ck(item)) if item is not None else None
+
+
 def is_vaulted(media_id: int) -> bool:
     return _item(media_id) is not None
 

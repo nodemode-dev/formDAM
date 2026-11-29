@@ -1,5 +1,14 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### services/plainscan.py, routers/plaincopies.py · plain copies left by older seals
+- refers-to: plainscan (new) TABLES known_folders and plain_copies, remember_folder, roots, scan, listing, ignore, move, start_once, run_once, DONE_KEY; vaultcrypt.sealed_for; routers/plaincopies.py (new) GET /vault/plain-copies, POST /vault/plain-copies/scan, /{id}/move, /{id}/ignore; main.py start_once after the vault starts; routers/importer.py and routers/library.py browse_disk remember folders; tests/test_plain_copies.py
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+Owner decision 2026-11-29. Before referenced originals were sealed in place, protecting one copied it into the library, sealed that copy and left the original where it was, and the outside path was forgotten. The scan finds such files without walking the disk: it looks only in folders formDAM knows about, which are the folders of items still added in place plus every folder imported from or opened in the Disk browser (recorded from now on in known_folders, never inside the library), three levels deep, at most 2,000 folders and 50,000 files, skipping dot entries and symlinked folders it has already seen. A file is hashed only when its size equals a vaulted item's size, and it is listed only when its SHA-256 equals that item's stored hash. Findings go to plain_copies with state found, ignored, changed or moved; an ignored file is never listed again.
+
+Nothing moves without the person. The list, a new scan, a move and an ignore all need the vault token, and a move needs the vault key open because the file is checked against the decrypted vault copy (size and SHA-256), the same check as sealing; a file that no longer matches is marked changed and left alone (409). After the check the file is removed from its folder, its Disk thumbnails are dropped and, when the item was a library copy, the vault item's home becomes that outside path and the item is marked added in place again, so restoring it puts the file back where the person had it. The scan runs once by itself after the upgrade, in a background thread, only on libraries that already have vaulted items (a new library just records that it is done), and Settings > Vault & Keychain can run it again.
+
 ### services/pdfflatten.py, filestrip.py, pdfstrip.py, outputsvc.py, packagesvc.py, gallerysvc.py · Flatten to images
 - refers-to: pdfflatten (new) flatten, _render, _image_pdf, DPI, MAX_SIDE, MAX_PAGES, MAX_PIXELS; filestrip FlattenAvailable, strip_file flatten; pdfstrip.clean_pdf; outputsvc _copy_file_kind, _flattenable, export_job state flattenable; packagesvc _payload, _entry, build flatten_pdfs; gallerysvc FLATTEN_MARK, _refusal, flattenable, file_download, download_path, _needs_flatten, web_gallery flatten_pdfs; routers/packages.py BuildIn and GalleryIn flatten_pdfs; tests/test_pdf_flatten.py
 - kind: feature

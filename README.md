@@ -98,10 +98,19 @@
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, PSD, TGA, ICO, JPEG 2000, SVG, 23 camera RAW extensions, EXR, HDR, DPX, PSB (embedded preview without ffmpeg) and JPEG XL (when ffmpeg has it) via ffmpeg, video via ffmpeg including MXF, MPEG, WMV, FLV and Ogg (played through a converted copy when the window cannot play them), R3D and BRAW as catalogue entries only, numbered EXR, DPX, PNG and TIFF frames as one image sequence, audio (MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, CAF, WMA) via ffmpeg, WAV also without it, Form app project files (preview, manifest and Open in the app), fonts (OTF, TTF, WOFF, WOFF2) with a specimen, colour LUTs (.cube, .3dl) as a before and after, captions (SRT, VTT), ASE palettes and Lottie animations (JSON and .lottie), documents (PDF with page images, DOCX, PPTX, XLSX, CSV, Markdown, TXT, RTF, IDML) with full-text search, 3D models (GLB and glTF, OBJ, STL, PLY, text USD and USDZ drawn and turnable; STEP and IGES as point clouds; FBX, binary USD and Alembic catalogued) · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
+      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, PSD, TGA, ICO, JPEG 2000, SVG, 23 camera RAW extensions, EXR, HDR, DPX, PSB (embedded preview without ffmpeg) and JPEG XL (when ffmpeg has it) via ffmpeg, video via ffmpeg including MXF, MPEG, WMV, FLV and Ogg (played through a converted copy when the window cannot play them), R3D and BRAW as catalogue entries only, numbered EXR and DPX frames, and PNG and TIFF frames with four-digit numbers and one size, as one image sequence, audio (MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, CAF, WMA) via ffmpeg, WAV also without it, Form app project files (preview, manifest and Open in the app), fonts (OTF, TTF, WOFF, WOFF2) with a specimen, colour LUTs (.cube, .3dl) as a before and after, captions (SRT, VTT), ASE palettes and Lottie animations (JSON and .lottie), documents (PDF with page images, DOCX, PPTX, XLSX, CSV, Markdown, TXT, RTF, IDML) with full-text search, 3D models (GLB and glTF, OBJ, STL, PLY, text USD and USDZ drawn and turnable; STEP and IGES as point clouds; FBX, binary USD and Alembic catalogued) · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
     </td>
   </tr>
 </table>
+
+## Vault, sharing and files added in place
+
+- **Hidden, Recently Deleted and private albums** are encrypted at rest in the library's vault folder.
+- **Files added in place** (Add in place on import) stay in their own folders until you hide, delete or make one private. formDAM then asks first, encrypts the original into the vault, checks the encrypted copy against it and only then removes the plain file from its folder. A sidecar formDAM wrote goes with it.
+- **Restoring** puts the file back where it was, or beside that place under a new name when the place is taken.
+- **Delete forever** of a file added in place gives the file back to its original place rather than destroying it, because formDAM never deletes a file it was only pointed at. While the vault is locked such an item stays in Recently Deleted until it can be given back.
+- **Plain copies from older versions:** before this change, protecting a file added in place copied it into the library and left the original where it was. After the upgrade, formDAM scans the folders it has imported from or browsed (not the whole disk) for files that match protected items by their SHA-256. Settings > Vault & Keychain lists what it found, and each file moves into the vault (the same check, then removal) or is ignored only when you choose. Scan Again repeats the search.
+- **Sharing without location:** exports, packages and web galleries rebuild a PDF without its metadata. When a PDF holds something formDAM cannot rebuild safely, it asks whether to flatten it instead: every page becomes a 150 dpi picture in a new PDF with no metadata, so its text can no longer be selected or searched. Nothing is flattened unless you agree; the API and automation flatten only when a request sets `flatten_pdfs`.
 
 ## Under the hood
 
