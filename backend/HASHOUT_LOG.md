@@ -1,5 +1,12 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### services/pdfflatten.py, filestrip.py, pdfstrip.py, outputsvc.py, packagesvc.py, gallerysvc.py · Flatten to images
+- refers-to: pdfflatten (new) flatten, _render, _image_pdf, DPI, MAX_SIDE, MAX_PAGES, MAX_PIXELS; filestrip FlattenAvailable, strip_file flatten; pdfstrip.clean_pdf; outputsvc _copy_file_kind, _flattenable, export_job state flattenable; packagesvc _payload, _entry, build flatten_pdfs; gallerysvc FLATTEN_MARK, _refusal, flattenable, file_download, download_path, _needs_flatten, web_gallery flatten_pdfs; routers/packages.py BuildIn and GalleryIn flatten_pdfs; tests/test_pdf_flatten.py
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+Owner decision 2026-11-29. When the PDF rebuild refuses a file because it met something it cannot make safe (an inline image, a function stream, a CCITT scan and the like), the refusal is a FlattenAvailable, a kind of LocationRemains, so every existing caller still treats it as a refusal. Encrypted, unreadable or oversized PDFs and PDFs inside archives are plain LocationRemains and are never offered. Flattening runs only when the request says so (flatten_pdfs on export options, package and web gallery requests; the default is false everywhere, so the API and agents never flatten without the flag). It renders each page with pypdfium2 under the PDFium lock at 150 dpi, capped at 4000 px on the long side, 500 pages and 400 megapixels in all, encodes each page as a fresh JPEG and writes a new PDF with pypdf that holds only the pages, one image each and a one-line content stream, with no document information. The result goes through the same read-back check as a rebuilt copy. Export lists the items it could have flattened in its job state (flattenable) and exports the rest; a package or web gallery stops before writing anything and lists them, so the window can ask and run again with the flag. A web gallery remembers the kind of refusal in its share cache marker, and flattened copies are cached under their own name.
+
 ### services/waveform.py decode · a sealed WAV draws its waveform without ffmpeg
 - refers-to: waveform.decode, _wave_peaks (path or file object); tests/test_audio_organise.py test_a_sealed_wav_shows_its_waveform_without_ffmpeg
 - kind: fix

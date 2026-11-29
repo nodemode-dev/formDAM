@@ -117,7 +117,7 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
     from . import classify
 
     if classify.is_file_kind(row["kind"]):
-        _copy_file_kind(src, target, row)
+        _copy_file_kind(src, target, row, bool(opts.get("flatten_pdfs")))
         return
     if isinstance(src, (bytes, bytearray)):
         data = bytes(src)
@@ -133,11 +133,11 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
     raise ExportError(f"{row['name']}: location could not be removed from this original")
 
 
-def _copy_file_kind(src: Any, target: str, row) -> None:
+def _copy_file_kind(src: Any, target: str, row, flatten: bool = False) -> None:
     from . import filestrip
 
     try:
-        filestrip.strip_file(row, src, target)
+        filestrip.strip_file(row, src, target, flatten=flatten)
     except (filestrip.LocationRemains, OSError, ValueError) as exc:
         raise ExportError(f"{row['name']}: location could not be removed ({exc})") from exc
 
@@ -226,6 +226,12 @@ def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Op
     return target
 
 
+def _flattenable(err: BaseException) -> bool:
+    from . import filestrip
+
+    return isinstance(err.__cause__, filestrip.FlattenAvailable)
+
+
 def export_job(ids: List[int], dest: str, opts: Dict[str, Any], state: Dict[str, Any]) -> None:
     from .. import vaultcrypt
 
@@ -244,6 +250,8 @@ def export_job(ids: List[int], dest: str, opts: Dict[str, Any], state: Dict[str,
             done = export_one(row, dest, seq, merged, taken)
         except ExportError as err:
             state.setdefault("failures", []).append(str(err))
+            if _flattenable(err):
+                state.setdefault("flattenable", []).append({"id": media_id, "name": row["name"]})
             done = None
         except Exception:
             done = None

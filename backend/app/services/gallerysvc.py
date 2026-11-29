@@ -8,6 +8,7 @@ from ..config import cache_dir
 from ..db import q1
 from . import classify, thumbs
 
+FLATTEN_MARK = "flatten"
 SHAREABLE = "m.trashed_ts IS NULL AND m.private=0 AND m.hidden=0 AND m.live_of IS NULL"
 
 
@@ -56,7 +57,20 @@ def _cut_timed(ff: str, row, src: str, tmp: str, strip: bool) -> bool:
     return False
 
 
-def file_download(row, src: str, keep_location: bool) -> Optional[str]:
+def _refusal(row, flatten: bool) -> str:
+    tag = "flat" if flatten else "noloc"
+    return os.path.join(cache_dir(), "share", f"{row['id']}_{row['sha256'][:12]}_{tag}.refused")
+
+
+def flattenable(row) -> bool:
+    try:
+        with open(_refusal(row, False), "r", encoding="utf-8") as handle:
+            return handle.read() == FLATTEN_MARK
+    except OSError:
+        return False
+
+
+def file_download(row, src: str, keep_location: bool, flatten: bool = False) -> Optional[str]:
     from . import filestrip
 
     if not os.path.isfile(src):
@@ -65,29 +79,30 @@ def file_download(row, src: str, keep_location: bool) -> Optional[str]:
         return src
     folder = os.path.join(cache_dir(), "share")
     os.makedirs(folder, exist_ok=True)
-    out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc{os.path.splitext(row['name'])[1].lower()}")
-    refused = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_noloc.refused")
+    tag = "flat" if flatten else "noloc"
+    out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_{tag}{os.path.splitext(row['name'])[1].lower()}")
+    refused = _refusal(row, flatten)
     if os.path.isfile(refused):
         return None
     if not os.path.isfile(out):
         tmp = f"{out}.part"
         try:
-            filestrip.strip_file(row, src, tmp)
-        except (filestrip.LocationRemains, OSError, ValueError):
-            with open(refused, "w", encoding="utf-8"):
-                pass
+            filestrip.strip_file(row, src, tmp, flatten=flatten)
+        except (filestrip.LocationRemains, OSError, ValueError) as exc:
+            with open(refused, "w", encoding="utf-8") as handle:
+                handle.write(FLATTEN_MARK if isinstance(exc, filestrip.FlattenAvailable) else "")
             return None
         os.replace(tmp, out)
     return out
 
 
-def download_path(share, media_id: int) -> Optional[str]:
+def download_path(share, media_id: int, flatten: bool = False) -> Optional[str]:
     from . import libraryfs
 
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     src = libraryfs.abs_path(row["rel_path"])
     if classify.is_file_kind(row["kind"]):
-        return file_download(row, src, bool(share["include_location"]) and not row["location_hidden"])
+        return file_download(row, src, bool(share["include_location"]) and not row["location_hidden"], flatten)
     timed = row["kind"] in ("video", "audio")
     trimmed = timed and (row["trim_in"] is not None or row["trim_out"] is not None)
     if share["include_location"] and not row["location_hidden"] and not row["edit_json"] and not trimmed:
@@ -148,13 +163,31 @@ def gps_exif(row):
     return exif
 
 
-def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, state: Dict[str, Any]) -> None:
+def _needs_flatten(ids: List[int], fake: Dict[str, Any]) -> List[Dict[str, Any]]:
+    found = []
+    for media_id in ids:
+        row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+        if classify.is_file_kind(row["kind"]) and download_path(fake, media_id) is None and flattenable(row):
+            found.append({"id": media_id, "name": row["name"]})
+    return found
+
+
+def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, state: Dict[str, Any],
+                flatten_pdfs: bool = False) -> None:
     import json
     import re
     import shutil
 
     from ..routers.render import render_image
 
+    ok = _shareable_ids(ids)
+    fake = {"include_location": int(include_location), "allow_download": 1}
+    if not flatten_pdfs:
+        pending = _needs_flatten(ok, fake)
+        if pending:
+            state["flattenable"] = pending
+            state["message"] = f"{len(pending)} PDF{'s' if len(pending) != 1 else ''} can only be shared flattened to images"
+            raise ValueError(state["message"])
     name = re.sub(r"[^\w .-]+", "", title).strip() or "Web Gallery"
     folder = os.path.join(dest, name)
     n = 1
@@ -163,17 +196,15 @@ def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, s
         folder = os.path.join(dest, f"{name} {n}")
     os.makedirs(os.path.join(folder, "photos"))
     os.makedirs(os.path.join(folder, "thumbs"))
-    ok = _shareable_ids(ids)
     counts = {"written": 0, "skipped": len(ids) - len(ok)}
     state["counts"] = counts
     state["dest"] = folder
-    fake = {"include_location": int(include_location), "allow_download": 1}
     entries = []
     for pos, media_id in enumerate(ok, start=1):
         row = q1("SELECT * FROM media WHERE id=?", (media_id,))
         stem = f"{pos:04d}"
         if row["kind"] in ("video", "audio") or classify.is_file_kind(row["kind"]):
-            src = download_path(fake, media_id)
+            src = download_path(fake, media_id, flatten_pdfs and flattenable(row))
             if src is None:
                 counts["skipped"] += 1
                 continue

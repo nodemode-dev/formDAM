@@ -164,6 +164,7 @@ export interface JobState {
   phase: "running" | "done" | "error";
   counts: Record<string, number>;
   error: string;
+  flattenable?: Array<{ id: number; name: string }>;
 }
 
 export interface DupSet {

@@ -28,6 +28,10 @@ class LocationRemains(ValueError):
     pass
 
 
+class FlattenAvailable(LocationRemains):
+    pass
+
+
 def _exr_part(data: bytes, pos: int, attrs: list) -> Tuple[int, bool]:
     while pos < len(data):
         if data[pos] == 0:
@@ -215,10 +219,13 @@ def _is_zip(src: Source) -> bool:
         return handle.read(4) == b"PK\x03\x04"
 
 
-def strip_file(row, src: Source, dest: str) -> None:
+def strip_file(row, src: Source, dest: str, flatten: bool = False) -> None:
     try:
         if row["kind"] == "sequence" or _is_zip(src):
-            strip_zip(src, dest)
+            try:
+                strip_zip(src, dest)
+            except FlattenAvailable as exc:
+                raise LocationRemains(str(exc)) from exc
             return
         if isinstance(src, (bytes, bytearray)):
             data = bytes(src)
@@ -226,7 +233,14 @@ def strip_file(row, src: Source, dest: str) -> None:
             with open(src, "rb") as handle:
                 data = handle.read()
         name = row["name"] if "name" in row.keys() else os.path.basename(dest)
-        clean = clean_member(name, data)
+        try:
+            clean = clean_member(name, data)
+        except FlattenAvailable:
+            if not flatten:
+                raise
+            from . import pdfflatten
+
+            clean = pdfflatten.flatten(name, data)
         with open(dest, "wb") as handle:
             handle.write(clean)
         found = gpsscrub.has_gps(dest)

@@ -15,13 +15,17 @@ def clean_pdf(name: str, data: bytes) -> bytes:
     if len(data) > zipsafe.MEMBER_CAP:
         raise filestrip.LocationRemains(f"{name} is too large to check")
     try:
-        clean = _rebuild(_open(data))
-        verify(clean)
+        reader = _open(data)
     except filestrip.LocationRemains as exc:
         raise filestrip.LocationRemains(f"{name}: {exc}") from exc
+    try:
+        clean = _rebuild(reader)
+        verify(clean)
+    except filestrip.LocationRemains as exc:
+        raise filestrip.FlattenAvailable(f"{name}: {exc}") from exc
     except Exception as exc:
         logger.info("pdf clean failed: %s", exc)
-        raise filestrip.LocationRemains(f"{name}: this PDF could not be rebuilt without its location") from exc
+        raise filestrip.FlattenAvailable(f"{name}: this PDF could not be rebuilt without its location") from exc
     return clean
 
 

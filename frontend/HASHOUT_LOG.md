@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/flatten.ts · ask before flattening a PDF
+- refers-to: flatten.ts (new) offerFlatten, flattenText; outputs.ts runExport; packages.ts the create step; sharing.ts writeGallery; engine/types.ts JobState.flattenable; styles/app.css .flatten-list; tests/flatten.test.ts
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+When an export, package or web gallery comes back with PDFs that can only leave without location as images, a dialog names them (up to eight, then a count), says that every page becomes a 150 dpi picture, that text can no longer be selected, copied or searched and that links and form fields are gone, and that the library copy is unchanged. Leave Them Out (or closing) exports nothing more and writes no package or gallery; Flatten to Images runs the export again for just those items, or the package or gallery again, with flatten_pdfs set.
+
 ### ui/components/assetbodies.ts, audioplayer.ts, trim.ts, vaultmove.ts, importer.ts · review fixes for the window
 - refers-to: styles/assets.css .asset-preview, .asset-font, .asset-cues, .asset-excerpt, .asset-model, .asset-turntable, .swatch-chip; styles/audio.css .no-wave; assetbodies.ts meshInk, rgbOf, drawMesh, modelBody, captionBody, lottieBody; audioplayer.ts key, wave drag; trim.ts trimSurface, openTrim, done; editor.ts paste-edits shortcut; vaultmove.ts referencedCount; importer.ts mediaFiles; engine/assetkinds.ts assetFacts
 - kind: fix
