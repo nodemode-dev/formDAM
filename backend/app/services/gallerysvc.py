@@ -29,13 +29,14 @@ def download_path(share, media_id: int) -> Optional[str]:
 
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     src = libraryfs.abs_path(row["rel_path"])
-    trimmed = row["kind"] == "video" and (row["trim_in"] is not None or row["trim_out"] is not None)
+    timed = row["kind"] in ("video", "audio")
+    trimmed = timed and (row["trim_in"] is not None or row["trim_out"] is not None)
     if share["include_location"] and not row["location_hidden"] and not row["edit_json"] and not trimmed:
         return src
     folder = os.path.join(cache_dir(), "share")
     os.makedirs(folder, exist_ok=True)
     stamp = hashlib.sha1(f"{row['edit_json'] or ''}|{row['edited_ts'] or 0}|{share['include_location']}|{row['location_hidden']}|{row['trim_in']}|{row['trim_out']}".encode()).hexdigest()[:12]
-    if row["kind"] == "video":
+    if timed:
         out = os.path.join(folder, f"{media_id}_{stamp}{os.path.splitext(row['name'])[1].lower() or '.mp4'}")
         if not os.path.isfile(out):
             from ..dedup.visual import ffmpeg_path
@@ -49,7 +50,8 @@ def download_path(share, media_id: int) -> Optional[str]:
                 args += ["-ss", f"{float(row['trim_in']):.3f}"]
             if row["trim_out"] is not None:
                 args += ["-to", f"{float(row['trim_out']):.3f}"]
-            args += ["-i", src, "-map", "0:v:0", "-map", "0:a?", "-dn", "-c", "copy"]
+            streams = ["-map", "0:a:0", "-map", "0:v?"] if row["kind"] == "audio" else ["-map", "0:v:0", "-map", "0:a?"]
+            args += ["-i", src, *streams, "-dn", "-c", "copy"]
             if not share["include_location"] or row["location_hidden"]:
                 args += ["-map_metadata", "-1"]
             done = subprocess.run(args + [tmp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
@@ -125,14 +127,14 @@ def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, s
     for pos, media_id in enumerate(ok, start=1):
         row = q1("SELECT * FROM media WHERE id=?", (media_id,))
         stem = f"{pos:04d}"
-        if row["kind"] == "video":
+        if row["kind"] in ("video", "audio"):
             src = download_path(fake, media_id)
             if src is None:
                 counts["skipped"] += 1
                 continue
             full = f"photos/{stem}{os.path.splitext(src)[1]}"
             shutil.copy2(src, os.path.join(folder, full))
-            thumb = thumbs.ensure_thumb(media_id, row["rel_path"], "video", 768)
+            thumb = thumbs.ensure_thumb(media_id, row["rel_path"], row["kind"], 768)
             if thumb:
                 from PIL import Image
 
@@ -188,7 +190,7 @@ const D = {{data}};
 const grid = document.getElementById("grid"), view = document.getElementById("view"), stage = document.getElementById("stage"), cap = document.getElementById("cap");
 let at = -1;
 D.items.forEach((it, i) => { const a = document.createElement("a"); a.href = it.full; const img = document.createElement("img"); img.src = it.thumb; img.alt = it.title; img.loading = "lazy"; a.append(img); a.onclick = (e) => { e.preventDefault(); show(i); }; grid.append(a); });
-function show(i) { if (i < 0 || i >= D.items.length) return; at = i; const it = D.items[i]; const m = document.createElement(it.kind === "video" ? "video" : "img"); m.src = it.full; if (it.kind === "video") m.controls = true; stage.replaceChildren(m); cap.textContent = [it.title, it.caption].filter(Boolean).join(" · "); view.hidden = false; }
+function show(i) { if (i < 0 || i >= D.items.length) return; at = i; const it = D.items[i]; const timed = it.kind === "video" || it.kind === "audio"; const m = document.createElement(timed ? it.kind : "img"); m.src = it.full; if (timed) m.controls = true; stage.replaceChildren(m); cap.textContent = [it.title, it.caption].filter(Boolean).join(" · "); view.hidden = false; }
 view.querySelector(".close").onclick = () => { view.hidden = true; stage.replaceChildren(); };
 view.querySelector(".prev").onclick = () => show(at - 1); view.querySelector(".next").onclick = () => show(at + 1);
 document.addEventListener("keydown", (e) => { if (view.hidden) return; if (e.key === "Escape") view.querySelector(".close").onclick(); if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });

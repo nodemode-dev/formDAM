@@ -9,13 +9,13 @@ import time
 from collections import OrderedDict
 from typing import Annotated, Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ..db import ex, q1
 from ..dedup.visual import ffmpeg_path
-from ..services import cleanup, decode, editsvc, extedit, libraryfs, thumbs
+from ..services import classify, cleanup, decode, editsvc, extedit, libraryfs, thumbs, trimsvc
 from .guard import ensure_visible
 from .render import clear_cached, source_of
 
@@ -316,8 +316,8 @@ def auto(media_id: int, request: Request):
 @router.post("/media/{media_id}/trim")
 def set_trim(media_id: int, body: TrimIn, request: Request):
     row = _row(media_id, request)
-    if row["kind"] != "video":
-        raise HTTPException(415, detail="Only videos trim")
+    if not classify.is_timed(row["kind"]):
+        raise HTTPException(415, detail="Only videos and audio trim")
     if body.trim_in is not None and body.trim_out is not None and body.trim_out <= body.trim_in:
         raise HTTPException(400, detail="The end must come after the start")
     ex("UPDATE media SET trim_in=?, trim_out=?, edited_ts=?, xmp_ts=NULL WHERE id=?",
@@ -326,10 +326,12 @@ def set_trim(media_id: int, body: TrimIn, request: Request):
 
 
 @router.post("/media/{media_id}/trim/export")
-def export_trim(media_id: int, request: Request):
+def export_trim(media_id: int, request: Request, normalise: bool = Query(False)):
     row = _row(media_id, request)
-    if row["kind"] != "video" or (row["trim_in"] is None and row["trim_out"] is None):
+    if not classify.is_timed(row["kind"]) or (row["trim_in"] is None and row["trim_out"] is None):
         raise HTTPException(400, detail="Set a trim first")
+    if normalise and row["kind"] != "audio":
+        raise HTTPException(400, detail="Loudness normalising is for audio clips")
     from .. import vaultcrypt
 
     if vaultcrypt.protected(row) or vaultcrypt.is_vaulted(media_id):
@@ -339,16 +341,14 @@ def export_trim(media_id: int, request: Request):
         raise HTTPException(409, detail="ffmpeg is not installed")
     src = libraryfs.abs_path(row["rel_path"])
     stem, ext = os.path.splitext(row["name"])
+    ext = ext or (".m4a" if row["kind"] == "audio" else ".mov")
+    codec = None
+    if normalise:
+        ext, codec = trimsvc.output_codec(ext, row["bit_depth"], trimsvc.encoders(binary))
     folder = tempfile.mkdtemp(prefix="dam-trim-")
-    out = os.path.join(folder, f"{stem}_trim{ext or '.mov'}")
+    out = os.path.join(folder, trimsvc.target_name(stem, ext, normalise))
     start = float(row["trim_in"] or 0)
-    cmd = [binary, "-hide_banner", "-loglevel", "error", "-y"]
-    if start:
-        cmd += ["-ss", f"{start:.3f}"]
-    cmd += ["-i", src]
-    if row["trim_out"]:
-        cmd += ["-t", f"{float(row['trim_out']) - start:.3f}"]
-    cmd += ["-map", "0", "-map_metadata", "0", "-c", "copy", out]
+    cmd = trimsvc.command(binary, src, out, start, row["trim_out"], normalise, codec, row["sample_rate"])
     try:
         done = subprocess.run(cmd, capture_output=True, timeout=600)
         if done.returncode != 0 or not os.path.isfile(out):
@@ -359,4 +359,9 @@ def export_trim(media_id: int, request: Request):
     if result.get("status") != "imported":
         raise HTTPException(409, detail="The trimmed clip matches an item already in the library")
     ex("UPDATE media SET created_ts=? WHERE id=?", ((row["created_ts"] or 0) + (row["trim_in"] or 0), result["media_id"]))
+    if classify.is_timed(result.get("kind")):
+        try:
+            thumbs.ensure_thumb(result["media_id"], result["rel_path"], result["kind"], 384)
+        except Exception:
+            pass
     return {"id": result["media_id"]}

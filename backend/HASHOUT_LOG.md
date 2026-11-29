@@ -1,5 +1,28 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### services/classify.py, audiometa.py, waveform.py, trimsvc.py, routers/audio.py · audio is a third kind
+- refers-to: classify.AUDIO_EXTS, AUDIO_ONLY_MIMES, is_timed, audio_only_mime; mediainfo.probe, picture_stream, sound_only, audio_meta; audiometa (new); waveform (new); trimsvc (new); routers/audio.py (new) /media/{id}/waveform and /media/{id}/listen; db.py migration 12 (AUDIO_COLUMNS, idx_media_kind); libraryfs.import_one; metasvc.read, _apply_audio; thumbs.cover_art, audio_still, _save_webp; query SORTS duration, FLAGS audio, cover_art, lossless, TEXT_FIELDS, NUM_FIELDS, the audio text scope; browse MEDIA_TYPES; mediaapi FILTERS audio and the tags search field; system summary audio; importer UPLOAD_EXTS and _poster; edit.py trim and trim/export (normalise); gallerysvc, packagesvc strip_timed, outputsvc _copy_stripped; vaultcrypt._scrub listen, _scrub_vaulted listen, _drop_plain_audio in _settle; audiometa.location_of; guard._any_token /listen; tests/test_audio_import.py, tests/test_audio_organise.py
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+Audio clips import, list, play and organise like photos and videos. The kind is "audio" for mp3, m4a, aac, wav, aiff, aif, flac, ogg, oga, opus, caf and wma, and for an mp4, m4v, mov, 3gp, webm or mkv whose only streams are sound (a voice memo saved as mp4); hashing and duplicate detection are the same sha256 and size pair as every other item.
+
+Metadata comes from ffprobe, which the engine already uses for video, so no tag library was added. mutagen was the other choice and is GPL, which the licence rules keep out of the bundle. ffprobe gives the codec, sample rate, channels, bit depth (bits_per_raw_sample, then bits_per_sample, then the PCM sample format; none for lossy codecs), bitrate and the format and stream tags merged (Ogg and Opus keep their tags on the stream). The tags land in their own columns (artist, album_title, genre, track, release_year, has_cover) so search and smart albums can use them; the album tag is album_title because "album" already means a formDAM album. A title tag fills the title only on the first read and only when the title is empty, so a title the person typed is never replaced. Without ffprobe a WAV still gets its duration and layout from the standard library wave module.
+
+Audio rows are marked face_state 2, clip_state 2 and ocr_text '' at import, and the face, CLIP and OCR jobs, their pending counts, visual duplicate matching and Memories leave audio out: none of them can find anything in sound, and the poster they would read is a drawing of the waveform.
+
+The waveform is the peak of every window of an 8 kHz mono decode, read from ffmpeg's pipe in 64 KiB blocks so an hour of audio never sits in memory, pooled to 1000 values and scaled so the loudest is 1. It is cached as {id}_wave_v1.json in the thumbs folder, which is the folder the vault already scrubs by media id, so hiding or deleting an item removes it with the thumbs. A decode that gives back less than half the samples the duration promises counts as failed and the WAV reader is tried; a broken ffmpeg on PATH (a stub that prints a word was found in a shared download folder on the machine this was built on) had given a flat line. A protected item's waveform is decoded from its sealed bytes through ffmpeg's stdin and never written to disk.
+
+The grid thumb is the embedded cover art when there is one, scaled to the bucket width like a video poster, else the waveform drawn at the bucket width and 16:9, the shape a video poster has.
+
+/media/{id}/listen gives the window a FLAC copy for a format its engine cannot play (AIFF in Chromium, WMA, CAF, Ogg in older WebKit). The window asks for it only after the original fails. The copy is cached under cache/listen and scrubbed with the other caches; a protected item streams from ffmpeg and is never stored. The vault cookie is accepted on /listen as on /file, since an audio element cannot send a header.
+
+Trim and trim export take audio as they take video. Export with normalise=true re-encodes the trimmed range through loudnorm (I -16, TP -1.5, LRA 11) at the source sample rate, into the same format when the ffmpeg in use has the encoder, else into FLAC: the LGPL ffmpeg the app downloads has no MP3 or Vorbis encoder. It is refused for video, which keeps its stream copy.
+
+Sharing, packages and export strip all metadata from audio (ffmpeg -map_metadata -1, keeping the cover art stream) whenever location is left out or no metadata is asked for, as they do for video. The database's empty lat is not taken as proof that the file carries no place: a recorder can write one the engine never read. The reader also takes the location tags (location, location-eng, com.apple.quicktime.location.ISO6709 and the QuickTime xyz atom) into lat, lon and alt, so the catalog shows and hides an audio item's place like a video's.
+
+The listen copy and the waveform cache are plain files. When an item becomes protected (hidden, trashed or in a private album) the vault's settle step deletes both before anything else, with or without a vault set up; sealing and deleting scrub the listen folder with the other caches, and the start-up sweep of vaulted items covers it. A protected item's listen copy is streamed from ffmpeg and never written.
+
 ### ../setup/build_windows_app.bat WINDOWED · the Windows engine is frozen with no console of its own
 - refers-to: setup/build_windows_app.bat WINDOWED, FORMDAM_ENGINE_WINDOWED; desktop_entry.py the stream guard at the top, _Tee, _open_log; src-tauri/src/main.rs backend_command, forward_lines, read_port; tests/test_entry_streams.py (three new tests)
 - kind: decision

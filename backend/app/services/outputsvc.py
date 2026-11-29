@@ -94,14 +94,14 @@ class ExportError(Exception):
 def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
     from . import gpsscrub, packagesvc
 
-    if row["kind"] == "video":
+    if row["kind"] in ("video", "audio"):
         work = src
         if isinstance(src, (bytes, bytearray)):
             work = target + ".src"
             with open(work, "wb") as fh:
                 fh.write(src)
         try:
-            done = packagesvc._strip_video(work, target)
+            done = packagesvc.strip_timed(row, work, target)
         except Exception:
             done = False
         finally:
@@ -110,7 +110,7 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
         if not done:
             if os.path.exists(target):
                 os.remove(target)
-            raise ExportError(f"{row['name']}: location and metadata could not be removed from this video (ffmpeg is needed)")
+            raise ExportError(f"{row['name']}: location and metadata could not be removed from this {row['kind']} item (ffmpeg is needed)")
         return
     if opts.get("metadata") == "none":
         raise ExportError(f"{row['name']}: an unmodified original keeps its metadata; export it as a rendered copy to leave the metadata out")

@@ -129,15 +129,30 @@ def _strip_video(src: str, dest: str) -> bool:
     return done.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0
 
 
+def _strip_audio(src: str, dest: str) -> bool:
+    from ..dedup.visual import ffmpeg_path
+
+    ff = ffmpeg_path()
+    if not ff:
+        return False
+    done = subprocess.run([ff, "-y", "-v", "error", "-i", src, "-map", "0:a", "-map", "0:v?", "-dn", "-map_metadata", "-1",
+                           "-c", "copy", dest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+    return done.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0
+
+
+def strip_timed(row, src: str, dest: str) -> bool:
+    return _strip_audio(src, dest) if row["kind"] == "audio" else _strip_video(src, dest)
+
+
 def _payload(row, include_location: bool, work: str) -> Dict[str, Any]:
     src = libraryfs.abs_path(row["rel_path"])
     if include_location and not row["location_hidden"]:
         return {"path": src, "name": row["name"], "converted": False}
     target = os.path.join(work, secrets.token_hex(8) + os.path.splitext(row["name"])[1].lower())
-    if row["kind"] == "video":
-        if _strip_video(src, target):
+    if row["kind"] in ("video", "audio"):
+        if strip_timed(row, src, target):
             return {"path": target, "name": row["name"], "converted": False}
-        raise PackageError(f"{row['name']}: location could not be removed from this video (ffmpeg is needed)")
+        raise PackageError(f"{row['name']}: location could not be removed from this {row['kind']} item (ffmpeg is needed)")
     with open(src, "rb") as handle:
         clean = gpsscrub.scrub(handle.read())
     with open(target, "wb") as handle:
@@ -343,7 +358,7 @@ def _apply_meta(media_id: int, entry: Dict[str, Any]) -> None:
         vals += [lat, lon]
     for key in ("trim_in", "trim_out"):
         value = _number(entry.get(key), 0, 1e7)
-        if value is not None and row[key] is None and row["kind"] == "video":
+        if value is not None and row[key] is None and row["kind"] in ("video", "audio"):
             sets.append(f"{key}=?")
             vals.append(value)
     if sets:
