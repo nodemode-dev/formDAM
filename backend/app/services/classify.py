@@ -16,6 +16,14 @@ VIDEO_EXTS = {
     "mp4": "video/mp4", "mov": "video/quicktime", "m4v": "video/x-m4v", "webm": "video/webm",
     "mkv": "video/x-matroska", "avi": "video/x-msvideo", "mts": "video/mp2t", "3gp": "video/3gpp",
 }
+AUDIO_EXTS = {
+    "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav", "aiff": "audio/aiff",
+    "aif": "audio/aiff", "flac": "audio/flac", "ogg": "audio/ogg", "oga": "audio/ogg", "opus": "audio/ogg",
+    "caf": "audio/x-caf", "wma": "audio/x-ms-wma",
+}
+AUDIO_ONLY_MIMES = {"mp4": "audio/mp4", "m4v": "audio/mp4", "mov": "audio/mp4", "3gp": "audio/3gpp", "webm": "audio/webm",
+                    "mkv": "audio/x-matroska"}
+TIMED_KINDS = ("video", "audio")
 
 SCREENSHOT_NAME = re.compile(r"screen[\s_-]?shot|screenshot", re.IGNORECASE)
 SCREENREC_NAME = re.compile(r"screen[\s_-]?record|screenrecording|rpreplay", re.IGNORECASE)
@@ -31,7 +39,18 @@ def media_kind(name: str):
         return "image", IMAGE_EXTS[ext]
     if ext in VIDEO_EXTS:
         return "video", VIDEO_EXTS[ext]
+    if ext in AUDIO_EXTS:
+        return "audio", AUDIO_EXTS[ext]
     return None, None
+
+
+def is_timed(kind) -> bool:
+    return kind in TIMED_KINDS
+
+
+def audio_only_mime(name: str) -> str:
+    ext = ext_of(name)
+    return AUDIO_EXTS.get(ext) or AUDIO_ONLY_MIMES.get(ext) or "audio/mp4"
 
 
 SCREEN_DIMS = {

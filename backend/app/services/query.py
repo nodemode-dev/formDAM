@@ -21,12 +21,16 @@ SORTS = {
     "rating": ("m.rating", "DESC"),
     "edited": ("COALESCE(m.edited_ts, 0)", "DESC"),
     "viewed": ("COALESCE(m.viewed_ts, 0)", "DESC"),
+    "duration": ("COALESCE(m.duration, 0)", "DESC"),
+    "duration_short": ("COALESCE(m.duration, 0)", "ASC"),
 }
 SORT_ALIAS = {"m.name COLLATE NOCASE": "name", "m.created_ts": "created_ts", "m.imported_ts": "imported_ts",
-              "m.size": "size", "m.rating": "rating", "COALESCE(m.edited_ts, 0)": "edited_ts", "COALESCE(m.viewed_ts, 0)": "viewed_ts"}
+              "m.size": "size", "m.rating": "rating", "COALESCE(m.edited_ts, 0)": "edited_ts", "COALESCE(m.viewed_ts, 0)": "viewed_ts",
+              "COALESCE(m.duration, 0)": "duration"}
 
 FLAGS = {
-    "favorite": "m.favorite=1", "photo": "m.kind='image'", "video": "m.kind='video'",
+    "favorite": "m.favorite=1", "photo": "m.kind='image'", "video": "m.kind='video'", "audio": "m.kind='audio'",
+    "cover_art": "m.has_cover=1", "lossless": "(m.audio_codec IN ('flac','alac','wavpack','ape','tta') OR m.audio_codec LIKE 'pcm%')",
     "screenshot": "m.is_screenshot=1", "screen_recording": "m.is_screen_rec=1", "raw": "m.is_raw=1",
     "live": "m.live_video_id IS NOT NULL", "panorama": "m.is_panorama=1", "selfie": "m.is_selfie=1",
     "portrait": "m.is_portrait=1", "slomo": "m.is_slomo=1", "burst": "m.burst_id IS NOT NULL",
@@ -48,11 +52,14 @@ TEXT_FIELDS = {
     "filename": "m.name", "title": "m.title", "caption": "m.caption", "camera": "(COALESCE(m.make,'')||' '||COALESCE(m.model,''))",
     "lens": "m.lens", "place": "(COALESCE(m.place,'')||' '||COALESCE(m.admin,'')||' '||COALESCE(m.country,''))",
     "text": "m.ocr_text", "folder": "m.rel_path", "alt_text": "m.alt_text",
+    "artist": "m.artist", "album_title": "m.album_title", "genre": "m.genre", "codec": "m.audio_codec",
 }
 NUM_FIELDS = {
     "rating": "m.rating", "iso": "m.iso", "aperture": "m.aperture", "focal": "m.focal", "shutter": "m.shutter",
     "size": "m.size", "width": "m.width", "height": "m.height", "duration": "m.duration",
     "created": "m.created_ts", "imported": "m.imported_ts",
+    "sample_rate": "m.sample_rate", "channels": "m.channels", "bit_depth": "m.bit_depth", "bitrate": "m.bitrate",
+    "release_year": "m.release_year",
 }
 OPS = {"=": "=", "!=": "<>", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
@@ -241,7 +248,7 @@ def where(spec: Dict[str, Any]) -> Tuple[str, List[Any]]:
     return " AND ".join(clauses), params
 
 
-TEXT_SCOPES = ("name", "title", "caption", "keywords", "ocr", "people", "albums", "places", "camera", "subjects", "dates", "visual")
+TEXT_SCOPES = ("name", "title", "caption", "keywords", "ocr", "people", "albums", "places", "camera", "subjects", "dates", "visual", "audio")
 
 
 def text_sql(text: str, fields: Optional[List[str]] = None) -> Tuple[str, List[Any]]:
@@ -270,6 +277,9 @@ def text_sql(text: str, fields: Optional[List[str]] = None) -> Tuple[str, List[A
             params.append(like)
         if "camera" in wanted:
             alts.append("COALESCE(m.make,'')||' '||COALESCE(m.model,'')||' '||COALESCE(m.lens,'') LIKE ? ESCAPE '\\'")
+            params.append(like)
+        if "audio" in wanted:
+            alts.append("COALESCE(m.artist,'')||' '||COALESCE(m.album_title,'')||' '||COALESCE(m.genre,'') LIKE ? ESCAPE '\\'")
             params.append(like)
         if "places" in wanted:
             alts.append("COALESCE(m.place,'')||' '||COALESCE(m.admin,'')||' '||COALESCE(m.country,'') LIKE ? ESCAPE '\\'")

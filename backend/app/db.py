@@ -142,7 +142,7 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 MEDIA_V5_COLUMNS = (
     "make TEXT", "model TEXT", "lens TEXT", "focal REAL", "focal35 REAL", "aperture REAL", "shutter REAL",
@@ -163,7 +163,16 @@ SYNC_STAMP = "(julianday('now') - 2440587.5) * 86400.0"
 SYNC_MEDIA_COLUMNS = ("favorite, rating, label, rejected, title, caption, alt_text, edit_json, hidden, trashed_ts, "
                       "created_ts, lat, lon, location_hidden, shared_lib, private, trim_in, trim_out")
 
+AUDIO_COLUMNS = (
+    "audio_codec TEXT", "sample_rate INTEGER", "channels INTEGER", "bit_depth INTEGER", "bitrate INTEGER",
+    "artist TEXT", "album_title TEXT", "genre TEXT", "track TEXT", "release_year INTEGER",
+    "has_cover INTEGER NOT NULL DEFAULT 0",
+)
+
 MIGRATIONS = {
+    12: [f"ALTER TABLE media ADD COLUMN {col}" for col in AUDIO_COLUMNS] + [
+        "CREATE INDEX IF NOT EXISTS idx_media_kind ON media(kind)",
+    ],
     11: [
         "ALTER TABLE media ADD COLUMN origin_sha TEXT",
         "CREATE INDEX IF NOT EXISTS idx_media_origin ON media(origin_sha)",

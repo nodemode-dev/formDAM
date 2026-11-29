@@ -1,3 +1,4 @@
+import io
 import os
 import secrets
 import subprocess
@@ -86,8 +87,12 @@ def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Opt
             return out
         except Exception:
             return None
+    if kind == "audio":
+        frame = audio_still(src, size, media_id)
+        if frame is not None:
+            return _save_webp(frame, out)
     ffmpeg = ffmpeg_path()
-    if ffmpeg:
+    if ffmpeg and kind != "audio":
         token = secrets.token_hex(4)
         grab, tmp = f"{out}.{token}.frame.jpg", f"{out}.{token}.tmp"
         for seek in ("0", "0.5"):
@@ -115,6 +120,55 @@ def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Opt
     if not os.path.isfile(ph):
         _placeholder_poster(ph, size)
     return ph if os.path.isfile(ph) else None
+
+
+def cover_art(src: str, size: int) -> Optional[Image.Image]:
+    ffmpeg = ffmpeg_path()
+    if not ffmpeg:
+        return None
+    try:
+        done = subprocess.run(
+            [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", src, "-an", "-map", "0:v:0", "-frames:v", "1",
+             "-vf", f"scale={size}:-2", "-f", "image2pipe", "-c:v", "png", "pipe:1"],
+            capture_output=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0 or not done.stdout:
+        return None
+    try:
+        with Image.open(io.BytesIO(done.stdout)) as img:
+            return img.convert("RGB")
+    except Exception:
+        return None
+
+
+def audio_still(src: str, size: int, media_id: Optional[int] = None) -> Optional[Image.Image]:
+    from . import waveform
+
+    art = cover_art(src, size)
+    if art is not None:
+        return art
+    if media_id is None:
+        peaks = waveform.decode(src=src)
+    else:
+        from ..db import q1
+
+        row = q1("SELECT duration FROM media WHERE id=?", (media_id,))
+        peaks = waveform.cached(media_id, src, row["duration"] if row else None)
+    return waveform.image(peaks, size) if peaks else None
+
+
+def _save_webp(frame: Image.Image, out: str) -> Optional[str]:
+    tmp = f"{out}.{secrets.token_hex(4)}.tmp"
+    try:
+        frame.convert("RGB").save(tmp, "WEBP", quality=80, method=4)
+        os.replace(tmp, out)
+        return out
+    except Exception:
+        return None
+    finally:
+        _discard(tmp)
 
 
 def _placeholder_poster(target: str, size: int) -> None:

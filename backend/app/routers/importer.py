@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from .. import jobs
 from ..db import setting_get, setting_set
 from ..security import shell_allowed
-from ..services import followon, idevicesvc, libraryfs, thumbs
+from ..services import classify, followon, idevicesvc, libraryfs, thumbs
 
 router = APIRouter()
 
@@ -48,11 +48,7 @@ def start_import(body: ImportIn):
             status = result["status"]
             if status == "imported":
                 counts["imported"] += 1
-                if result.get("kind") == "video" and result.get("id"):
-                    try:
-                        thumbs.ensure_thumb(result["id"], result["rel_path"], "video", 384)
-                    except Exception:
-                        pass
+                _poster(result)
             elif status == "duplicate":
                 counts["duplicates"] += 1
             else:
@@ -68,7 +64,16 @@ UPLOAD_EXTS = {
     ".dng", ".mov", ".mp4", ".m4v", ".webm", ".mkv", ".3gp", ".avi", ".avif", ".mts",
     ".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".srf", ".sr2", ".raf", ".orf", ".rw2", ".rwl", ".pef",
     ".srw", ".x3f", ".3fr", ".iiq", ".erf", ".kdc", ".dcr", ".mos", ".mrw",
-}
+} | {f".{ext}" for ext in classify.AUDIO_EXTS}
+
+
+def _poster(result: Dict[str, Any]) -> None:
+    if not classify.is_timed(result.get("kind")) or not result.get("id"):
+        return
+    try:
+        thumbs.ensure_thumb(result["id"], result["rel_path"], result["kind"], 384)
+    except Exception:
+        pass
 
 
 @router.post("/import/upload")
@@ -94,11 +99,7 @@ def import_upload(files: List[UploadFile] = File(...)):
             if status == "imported":
                 counts["imported"] += 1
                 imported.append(result)
-                if result.get("kind") == "video" and result.get("id"):
-                    try:
-                        thumbs.ensure_thumb(result["id"], result["rel_path"], "video", 384)
-                    except Exception:
-                        pass
+                _poster(result)
             elif status == "duplicate":
                 counts["duplicates"] += 1
                 imported.append({"id": result.get("media_id")})

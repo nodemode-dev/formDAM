@@ -67,7 +67,7 @@ def status() -> Dict[str, Any]:
         runtime = True
     except Exception:
         runtime = False
-    pending = q1("SELECT COUNT(*) AS n FROM media WHERE clip_state=0 AND trashed_ts IS NULL AND live_of IS NULL")["n"]
+    pending = q1("SELECT COUNT(*) AS n FROM media WHERE clip_state=0 AND trashed_ts IS NULL AND live_of IS NULL AND kind<>'audio'")["n"]
     done = q1("SELECT COUNT(*) AS n FROM clip_vectors")["n"]
     return {"ready": runtime and not missing, "runtime": runtime, "missing": missing, "pending": pending, "indexed": done}
 
@@ -215,7 +215,7 @@ def index_job(state: Dict[str, Any]) -> None:
 
     counts = {"indexed": 0, "failed": 0, "total": info["pending"]}
     state["counts"] = counts
-    rows = q("SELECT id, rel_path, kind FROM media WHERE clip_state=0 AND trashed_ts IS NULL AND live_of IS NULL ORDER BY created_ts DESC")
+    rows = q("SELECT id, rel_path, kind FROM media WHERE clip_state=0 AND trashed_ts IS NULL AND live_of IS NULL AND kind<>'audio' ORDER BY created_ts DESC")
     for start in range(0, len(rows), BATCH):
         chunk, images, paths_ = [], [], []
         for row in rows[start:start + BATCH]:

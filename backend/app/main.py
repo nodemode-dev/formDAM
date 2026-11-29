@@ -10,7 +10,7 @@ from .config import VERSION, cache_dir, env, originals_dir
 from . import ffmpeg_fetch, mediacodecs, upgrade_thumbs, wiring
 from .db import init_db, q, ex, setting_get, setting_set
 from .services import classify
-from .routers import albums, automation, browse, curate, dedup, discover, edit, files, geo, importer, library, mediaapi, organize, output, packages, people, render, syncapi, system, trash
+from .routers import albums, audio, automation, browse, curate, dedup, discover, edit, files, geo, importer, library, mediaapi, organize, output, packages, people, render, syncapi, system, trash
 from .security import local_only_guard
 
 mimetypes.add_type("text/javascript", ".js")
@@ -79,7 +79,7 @@ wiring.connect()
 app = FastAPI(title="formDAM", version=VERSION, lifespan=lifespan)
 app.middleware("http")(local_only_guard)
 
-for module in (automation, system, importer, browse, render, edit, organize, files, geo, discover, output, curate, library, packages, syncapi, mediaapi, albums, people, trash, dedup):
+for module in (automation, system, importer, browse, render, edit, organize, files, geo, discover, output, curate, library, packages, syncapi, mediaapi, audio, albums, people, trash, dedup):
     app.include_router(module.router, prefix="/api")
 
 _dist = env("DIST", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "frontend", "dist"))

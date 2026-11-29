@@ -380,7 +380,7 @@ def _scrub(media_id: int) -> None:
     folder = os.path.join(cache_dir(), "thumbs")
     for path in glob.glob(os.path.join(glob.escape(folder), f"{media_id}_*")):
         _unlink(path)
-    for sub in ("render", "effects", "share"):
+    for sub in ("render", "effects", "share", "listen"):
         for path in glob.glob(os.path.join(glob.escape(os.path.join(cache_dir(), sub)), f"{media_id}_*")):
             _unlink(path)
     faces = os.path.join(cache_dir(), "faces")
@@ -475,7 +475,16 @@ def _reseal(item, home: str) -> None:
     ex("UPDATE vault_items SET sealed=?, home=? WHERE media_id=?", (_seal(ck, _home_pub(home)), home, item["media_id"]))
 
 
+def _drop_plain_audio(media_id: int) -> None:
+    patterns = ((os.path.join(cache_dir(), "listen"), f"{media_id}_*"), (os.path.join(cache_dir(), "thumbs"), f"{media_id}_wave_*"))
+    for folder, name in patterns:
+        for path in glob.glob(os.path.join(glob.escape(folder), name)):
+            _unlink(path)
+
+
 def _settle(row) -> bool:
+    if protected(row):
+        _drop_plain_audio(row["id"])
     try:
         home = home_for(row)
         item = _item(row["id"])
@@ -601,15 +610,16 @@ def _scrub_vaulted() -> None:
     vaulted = {row["media_id"] for row in q("SELECT media_id FROM vault_items")}
     if not vaulted:
         return
-    folder = os.path.join(cache_dir(), "thumbs")
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        names = []
-    for name in names:
-        head = name.split("_", 1)[0]
-        if head.isdigit() and int(head) in vaulted:
-            _unlink(os.path.join(folder, name))
+    for sub in ("thumbs", "listen"):
+        folder = os.path.join(cache_dir(), sub)
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            names = []
+        for name in names:
+            head = name.split("_", 1)[0]
+            if head.isdigit() and int(head) in vaulted:
+                _unlink(os.path.join(folder, name))
     faces = os.path.join(cache_dir(), "faces")
     for face in q("SELECT f.id FROM faces f JOIN vault_items v ON v.media_id=f.media_id"):
         _unlink(os.path.join(faces, f"{face['id']}.jpg"))

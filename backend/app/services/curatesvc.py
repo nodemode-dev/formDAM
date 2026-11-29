@@ -55,7 +55,7 @@ def _pick(rows: List[Any], limit: int = MEMORY_MAX) -> List[int]:
     seen_stacks, chosen = set(), []
     scored = []
     for r in rows:
-        if r["is_screenshot"] or r["rejected"] or r["is_screen_rec"]:
+        if r["is_screenshot"] or r["rejected"] or r["is_screen_rec"] or r["kind"] == "audio":
             continue
         if r["stack_id"] and r["stack_id"] in seen_stacks:
             continue

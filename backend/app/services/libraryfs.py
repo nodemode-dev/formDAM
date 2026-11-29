@@ -68,8 +68,12 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
     exif_ts = None
     if kind == "image":
         width, height, exif_ts = mediainfo.image_meta(path)
+    elif kind == "audio":
+        duration, exif_ts = mediainfo.audio_meta(path)
     else:
         width, height, duration, exif_ts = mediainfo.video_meta(path)
+        if width is None and mediainfo.sound_only(path):
+            kind, mime = "audio", classify.audio_only_mime(name)
     if exif_ts:
         created_ts, created_src = exif_ts, "exif"
     else:
@@ -95,6 +99,8 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
     )
     if reference:
         ex("UPDATE media SET referenced=1 WHERE id=?", (media_id,))
+    if kind == "audio":
+        ex("UPDATE media SET face_state=2, clip_state=2, ocr_text='' WHERE id=?", (media_id,))
     batch_id = getattr(_batch, "id", None)
     if batch_id:
         ex("UPDATE media SET batch_id=? WHERE id=?", (batch_id, media_id))

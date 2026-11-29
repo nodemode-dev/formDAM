@@ -330,6 +330,8 @@ def disk_thumb(path: str = Query(..., max_length=4000), s: int = Query(384, ge=6
         img = None
         if kind == "image":
             img = decode.open_image(full, os.path.basename(full), max_long=s)
+        elif kind == "audio":
+            img = thumbs.audio_still(full, s)
         else:
             from ..dedup.visual import ffmpeg_path
             import subprocess
@@ -356,7 +358,7 @@ def disk_file(path: str = Query(..., max_length=4000)):
     full = _media_file(path)
     ext = os.path.splitext(full)[1].lower()
     kind, mime = classify.media_kind(os.path.basename(full))
-    if kind == "video" or ext in WEB_NATIVE:
+    if classify.is_timed(kind) or ext in WEB_NATIVE:
         return FileResponse(full, media_type=mime or "application/octet-stream", headers={"Cache-Control": "no-store"})
     img = decode.open_image(full, os.path.basename(full), max_long=3072, develop=True)
     if img is None:
