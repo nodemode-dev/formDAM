@@ -24,6 +24,9 @@ AUDIO_EXTS = {
 AUDIO_ONLY_MIMES = {"mp4": "audio/mp4", "m4v": "audio/mp4", "mov": "audio/mp4", "3gp": "audio/3gpp", "webm": "audio/webm",
                     "mkv": "audio/x-matroska"}
 TIMED_KINDS = ("video", "audio")
+VISUAL_KINDS = ("image", "video")
+FILE_KINDS = ("project", "document", "model", "resource", "sequence")
+PROJECT_MIME = "application/x-form-project"
 
 SCREENSHOT_NAME = re.compile(r"screen[\s_-]?shot|screenshot", re.IGNORECASE)
 SCREENREC_NAME = re.compile(r"screen[\s_-]?record|screenrecording|rpreplay", re.IGNORECASE)
@@ -41,7 +44,28 @@ def media_kind(name: str):
         return "video", VIDEO_EXTS[ext]
     if ext in AUDIO_EXTS:
         return "audio", AUDIO_EXTS[ext]
+    found = file_kind(name)
+    if found is not None:
+        return found[0], found[1]
     return None, None
+
+
+def file_kind(name: str):
+    from . import formapps
+
+    app = formapps.app_for_name(name)
+    if app is not None:
+        return "project", PROJECT_MIME, app["id"]
+    return None
+
+
+def is_file_kind(kind) -> bool:
+    return kind in FILE_KINDS
+
+
+def subkind_of(name: str):
+    found = file_kind(name)
+    return found[2] if found else None
 
 
 def is_timed(kind) -> bool:

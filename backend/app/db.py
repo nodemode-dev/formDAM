@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import threading
@@ -142,7 +143,7 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 MEDIA_V5_COLUMNS = (
     "make TEXT", "model TEXT", "lens TEXT", "focal REAL", "focal35 REAL", "aperture REAL", "shutter REAL",
@@ -169,7 +170,15 @@ AUDIO_COLUMNS = (
     "has_cover INTEGER NOT NULL DEFAULT 0",
 )
 
+ASSET_COLUMNS = (
+    "subkind TEXT", "app_id TEXT", "pages INTEGER", "asset_json TEXT", "preview_state INTEGER NOT NULL DEFAULT 0",
+)
+
 MIGRATIONS = {
+    13: [f"ALTER TABLE media ADD COLUMN {col}" for col in ASSET_COLUMNS] + [
+        "CREATE INDEX IF NOT EXISTS idx_media_subkind ON media(subkind)",
+        "UPDATE media SET preview_state=1",
+    ],
     12: [f"ALTER TABLE media ADD COLUMN {col}" for col in AUDIO_COLUMNS] + [
         "CREATE INDEX IF NOT EXISTS idx_media_kind ON media(kind)",
     ],
@@ -365,6 +374,11 @@ def media_dict(row: sqlite3.Row) -> Dict[str, Any]:
     d["hidden"] = bool(d.get("hidden"))
     for heavy in ("exif_json", "iptc_json", "lookup_json"):
         d.pop(heavy, None)
+    raw = d.pop("asset_json", None)
+    try:
+        d["asset"] = json.loads(raw) if raw else {}
+    except ValueError:
+        d["asset"] = {}
     return d
 
 

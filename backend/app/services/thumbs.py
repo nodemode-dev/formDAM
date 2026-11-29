@@ -58,7 +58,7 @@ def convert_legacy(src: str, dst: str) -> bool:
         return False
 
 
-def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Optional[str]:
+def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int, sealing: bool = False) -> Optional[str]:
     size = _bucket(requested)
     out = thumb_path(media_id, size)
     if os.path.isfile(out):
@@ -69,6 +69,10 @@ def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Opt
     src = libraryfs.abs_path(rel_path)
     if not os.path.isfile(src):
         return None
+    from . import classify
+
+    if classify.is_file_kind(kind):
+        return file_thumb(media_id, kind, size, out, sealing)
     if kind == "image":
         try:
             from . import decode, editsvc
@@ -93,7 +97,7 @@ def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Opt
             from .waveform import keep_if_plain
 
             saved = _save_webp(frame, out)
-            return saved if saved and keep_if_plain(media_id, saved) else None
+            return saved if saved and (sealing or keep_if_plain(media_id, saved)) else None
     ffmpeg = ffmpeg_path()
     if ffmpeg and kind != "audio":
         token = secrets.token_hex(4)
@@ -123,6 +127,39 @@ def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Opt
     if not os.path.isfile(ph):
         _placeholder_poster(ph, size)
     return ph if os.path.isfile(ph) else None
+
+
+def card_path(media_id: int, size: int) -> str:
+    return os.path.join(thumb_folder(), f"{media_id}_card_{size}_v{THUMB_VER}.webp")
+
+
+def file_thumb(media_id: int, kind: str, size: int, out: str, sealing: bool = False) -> Optional[str]:
+    from . import assetstore, assetwork, cards
+    from ..db import q1
+
+    preview = assetstore.preview_path(media_id)
+    if os.path.isfile(preview):
+        try:
+            with Image.open(preview) as img:
+                frame = img.convert("RGB")
+            frame.thumbnail((size, size), Image.Resampling.LANCZOS)
+            saved = _save_webp(frame, out)
+            return saved if saved and (sealing or assetstore.keep_if_plain(media_id, saved)) else None
+        except Exception:
+            return None
+    row = q1("SELECT name, subkind, preview_state FROM media WHERE id=?", (media_id,))
+    if row is None:
+        return None
+    if row["preview_state"] == assetwork.DONE and not sealing:
+        assetwork.requeue(media_id)
+    target = card_path(media_id, size)
+    if not os.path.isfile(target):
+        ext = os.path.splitext(row["name"])[1].lstrip(".") or kind
+        card = cards.kind_card(ext, [row["name"]], row["subkind"] or kind, size)
+        saved = _save_webp(card, target)
+        if not saved or not (sealing or assetstore.keep_if_plain(media_id, saved)):
+            return None
+    return target
 
 
 def cover_art(src: str, size: int) -> Optional[Image.Image]:

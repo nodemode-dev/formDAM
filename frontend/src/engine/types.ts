@@ -1,4 +1,6 @@
-export type MediaKind = "image" | "video" | "audio";
+export type MediaKind = "image" | "video" | "audio" | "project" | "document" | "model" | "resource" | "sequence";
+
+export type AssetFacts = Record<string, unknown>;
 
 export interface Media {
   id: number;
@@ -70,6 +72,11 @@ export interface Media {
   track?: string | null;
   release_year?: number | null;
   has_cover?: number;
+  subkind?: string | null;
+  app_id?: string | null;
+  pages?: number | null;
+  preview_state?: number;
+  asset?: AssetFacts;
   edited_ts?: number | null;
   trim_in?: number | null;
   trim_out?: number | null;
@@ -172,6 +179,11 @@ export interface LibrarySummary {
   photos: number;
   videos: number;
   audio: number;
+  projects?: number;
+  documents?: number;
+  models?: number;
+  resources?: number;
+  sequences?: number;
   screenshots: number;
   screenrecs: number;
   favorites: number;
@@ -189,6 +201,11 @@ export type FilterName =
   | "photos"
   | "videos"
   | "audio"
+  | "projects"
+  | "documents"
+  | "models"
+  | "resources"
+  | "sequences"
   | "screenshots"
   | "screenrecs"
   | "not_in_album"

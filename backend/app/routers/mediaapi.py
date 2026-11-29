@@ -21,6 +21,7 @@ FILTERS = {
     "photos": ("AND kind='image'", "created_ts DESC, id DESC"),
     "videos": ("AND kind='video'", "created_ts DESC, id DESC"),
     "audio": ("AND kind='audio'", "created_ts DESC, id DESC"),
+    "projects": ("AND kind='project'", "created_ts DESC, id DESC"),
     "screenshots": ("AND is_screenshot=1", "created_ts DESC, id DESC"),
     "screenrecs": ("AND is_screen_rec=1", "created_ts DESC, id DESC"),
     "not_in_album": ("AND id NOT IN (SELECT media_id FROM album_items)", "created_ts DESC, id DESC"),

@@ -105,6 +105,7 @@ def summary():
         "photos": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='image'"),
         "videos": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='video'"),
         "audio": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='audio'"),
+        "projects": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='project'"),
         "screenshots": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND is_screenshot=1"),
         "screenrecs": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND is_screen_rec=1"),
         "favorites": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND favorite=1"),

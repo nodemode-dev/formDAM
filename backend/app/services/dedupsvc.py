@@ -125,7 +125,7 @@ def scan_job(state: Dict[str, Any], threshold: int, include_videos: bool = True,
     )
     entries: List[Dict[str, Any]] = []
     for row in rows:
-        if row["kind"] == "audio":
+        if row["kind"] not in ("image", "video"):
             continue
         if row["kind"] == "video" and (not has_ffmpeg or not include_videos):
             counts["videos_skipped"] += 1

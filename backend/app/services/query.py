@@ -30,6 +30,7 @@ SORT_ALIAS = {"m.name COLLATE NOCASE": "name", "m.created_ts": "created_ts", "m.
 
 FLAGS = {
     "favorite": "m.favorite=1", "photo": "m.kind='image'", "video": "m.kind='video'", "audio": "m.kind='audio'",
+    "project": "m.kind='project'", "has_preview": "m.preview_state=1",
     "cover_art": "m.has_cover=1", "lossless": "(m.audio_codec IN ('flac','alac','wavpack','ape','tta') OR m.audio_codec LIKE 'pcm%')",
     "screenshot": "m.is_screenshot=1", "screen_recording": "m.is_screen_rec=1", "raw": "m.is_raw=1",
     "live": "m.live_video_id IS NOT NULL", "panorama": "m.is_panorama=1", "selfie": "m.is_selfie=1",
@@ -53,13 +54,14 @@ TEXT_FIELDS = {
     "lens": "m.lens", "place": "(COALESCE(m.place,'')||' '||COALESCE(m.admin,'')||' '||COALESCE(m.country,''))",
     "text": "m.ocr_text", "folder": "m.rel_path", "alt_text": "m.alt_text",
     "artist": "m.artist", "album_title": "m.album_title", "genre": "m.genre", "codec": "m.audio_codec",
+    "app": "m.app_id", "format": "m.subkind",
 }
 NUM_FIELDS = {
     "rating": "m.rating", "iso": "m.iso", "aperture": "m.aperture", "focal": "m.focal", "shutter": "m.shutter",
     "size": "m.size", "width": "m.width", "height": "m.height", "duration": "m.duration",
     "created": "m.created_ts", "imported": "m.imported_ts",
     "sample_rate": "m.sample_rate", "channels": "m.channels", "bit_depth": "m.bit_depth", "bitrate": "m.bitrate",
-    "release_year": "m.release_year",
+    "release_year": "m.release_year", "pages": "m.pages",
 }
 OPS = {"=": "=", "!=": "<>", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}
 MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",

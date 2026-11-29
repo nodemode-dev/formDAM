@@ -98,7 +98,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, 23 camera RAW extensions, video via ffmpeg, audio (MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, CAF, WMA) via ffmpeg, WAV also without it · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
+      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, 23 camera RAW extensions, video via ffmpeg, audio (MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, CAF, WMA) via ffmpeg, WAV also without it, Form app project files (preview, manifest and Open in the app) · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
     </td>
   </tr>
 </table>

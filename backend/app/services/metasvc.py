@@ -59,6 +59,11 @@ def apply(media_id: int, meta: Optional[Dict[str, Any]] = None) -> Optional[Dict
     path = libraryfs.abs_path(row["rel_path"])
     if not os.path.isfile(path):
         return None
+    from . import classify
+
+    if classify.is_file_kind(row["kind"]):
+        ex("UPDATE media SET meta_ver=? WHERE id=?", (META_VER, media_id))
+        return {}
     if meta is None:
         meta = read(path, row["kind"])
     width, height = row["width"], row["height"]

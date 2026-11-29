@@ -1,4 +1,9 @@
 export const EXTRA_GLYPHS = {
+  project: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8.5 16V8h6M8.5 12h5"/>',
+  cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  swatch: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><circle cx="17" cy="17" r="3.5"/>',
+  frames: '<rect x="3.5" y="5" width="12" height="9" rx="1.2"/><path d="M7 17.5h10.5a1 1 0 0 0 1-1V8.5"/><path d="M10 20.5h10.5a1 1 0 0 0 1-1v-8"/>',
+  launch: '<path d="M13.5 4.5h6v6"/><path d="M19.5 4.5l-9 9"/><path d="M17.5 13.5v5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h5"/>',
   audio: '<path d="M9 17.5V6l10-2.5v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
   loop: '<path d="M4.5 12.5V11a4 4 0 0 1 4-4h11"/><path d="M16.5 4l3 3-3 3"/><path d="M19.5 11.5V13a4 4 0 0 1-4 4h-11"/><path d="M7.5 20l-3-3 3-3"/>',
   volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>',

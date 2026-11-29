@@ -417,9 +417,9 @@ def _protect(row, home: str) -> None:
         if os.path.isfile(plain):
             _encrypt_file(plain, _blob(blob, f".t{size}"), ck)
     if not os.path.isfile(_blob(blob, ".t384")):
-        made = thumbs.ensure_thumb(media_id, row["rel_path"], row["kind"], 384)
+        made = thumbs.ensure_thumb(media_id, row["rel_path"], row["kind"], 384, sealing=True)
         if made and os.path.isfile(made):
-            _encrypt_file(made, _blob(blob, ".p384" if "_ph." in made else ".t384"), ck)
+            _encrypt_file(made, _blob(blob, ".p384" if "_ph." in made or "_card_" in made else ".t384"), ck)
     _encrypt_file(src, _blob(blob), ck)
     meta = json.dumps({"ocr": row["ocr_text"], "face_state": row["face_state"]}).encode()
     nonce = os.urandom(12)
@@ -475,18 +475,25 @@ def _reseal(item, home: str) -> None:
     ex("UPDATE vault_items SET sealed=?, home=? WHERE media_id=?", (_seal(ck, _home_pub(home)), home, item["media_id"]))
 
 
-def _drop_plain_audio(media_id: int) -> None:
-    patterns = ((os.path.join(cache_dir(), "listen"), f"{media_id}_*"), (os.path.join(cache_dir(), "thumbs"), f"{media_id}_wave_*"))
+PLAIN_EXTRAS = ("wave", "preview", "card", "mesh", "pages", "page", "cues", "specimen", "lut")
+
+
+def _drop_plain_audio(media_id: int, sealing: bool = False) -> None:
+    thumbs_dir = os.path.join(cache_dir(), "thumbs")
+    tags = [tag for tag in PLAIN_EXTRAS if not (sealing and tag == "preview")]
+    patterns = ((os.path.join(cache_dir(), "listen"), f"{media_id}_*"),
+                *((thumbs_dir, f"{media_id}_{tag}_*") for tag in tags),
+                *((thumbs_dir, f"{media_id}_{tag}[0-9]*") for tag in ("page",)))
     for folder, name in patterns:
         for path in glob.glob(os.path.join(glob.escape(folder), name)):
             _unlink(path)
 
 
 def _settle(row) -> bool:
-    if protected(row):
-        _drop_plain_audio(row["id"])
     try:
         home = home_for(row)
+        if protected(row):
+            _drop_plain_audio(row["id"], sealing=home is not None)
         item = _item(row["id"])
         if home is not None and item is None:
             _protect(row, home)

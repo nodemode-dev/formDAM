@@ -79,11 +79,14 @@ def switch_library(body: SwitchIn):
     from .. import vaultcrypt
 
     vaultcrypt.stop()
+    from ..services import assetwork
+    assetwork.stop()
     os.environ["FORMDAM_LIBRARY"] = path
     init_db()
     os.makedirs(originals_dir(), exist_ok=True)
     os.makedirs(cache_dir(), exist_ok=True)
     vaultcrypt.startup()
+    assetwork.startup()
     _reset_caches()
     libraries.remember(path, body.name)
     from . import browse, curate, discover, geo

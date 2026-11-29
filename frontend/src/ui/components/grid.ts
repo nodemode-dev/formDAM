@@ -10,6 +10,7 @@ import { attachMarquee } from "../marquee.js";
 import { toast } from "../toast.js";
 import { addToAlbumFlow } from "./selectbar.js";
 import { iconEl } from "../icons.js";
+import { kindIcon, kindLabel } from "../../engine/assetkinds.js";
 
 // Deterministic 13-row preload. IntersectionObserver failed three ways on real
 // WKWebView (null roots, the lazy-attr veto, opaque callback scheduling), so
@@ -335,9 +336,11 @@ export function tileFor(item: Media, context: () => number[], selectable = true,
   if (item.favorite) badges.append(h("span", { class: "fav-mark" }, iconEl("heartFill")));
   if (item.kind === "video") badges.append(iconEl("video"));
   if (item.kind === "audio") badges.append(iconEl("audio"));
+  const badgeIcon = kindIcon(item.kind);
+  if (badgeIcon) badges.append(iconEl(badgeIcon));
   if (item.kind === "image" && item.live_video_id) badges.append(h("span", { class: "live-chip" }, "LIVE"));
   const parts: HTMLElement[] = [img, badges];
-  if ((item.kind === "video" || item.kind === "audio") && item.duration) {
+  if ((item.kind === "video" || item.kind === "audio" || item.kind === "sequence") && item.duration) {
     parts.push(h("span", { class: "tile-duration" }, formatDuration(item.duration)));
   }
   const tile = h("div", { class: "tile", "data-id": String(item.id) }, ...parts);
@@ -359,6 +362,8 @@ export function tileFor(item: Media, context: () => number[], selectable = true,
     ]);
   });
   if (item.kind === "audio") tile.append(h("span", { class: "kind-mark", title: "Audio" }, iconEl("audio")));
+  const fileIcon = kindIcon(item.kind);
+  if (fileIcon) tile.append(h("span", { class: "kind-mark", title: kindLabel(item.kind, item.subkind) }, iconEl(fileIcon)));
   if (item.kind === "video") {
     tile.append(h("span", { class: "kind-mark", title: "Video" }, iconEl("video")));
     let preview: HTMLVideoElement | null = null;

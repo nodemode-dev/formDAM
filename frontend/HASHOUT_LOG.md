@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### engine/assetkinds.ts, ui/components/assetview.ts · file kinds in the window, Form projects first
+- refers-to: assetkinds.ts (new) FILE_KINDS, isFileKind, kindIcon, kindLabel, countLine, appName, openLabel, projectFacts, assetFacts; assetview.ts (new) createAssetView, assetBody; viewer.ts showAsset; types.ts MediaKind, AssetFacts, the asset fields, summary and filter names; grid.ts kind marks; infopanel.ts asset facts; sidebar.ts Form Projects; library.ts, store.ts, organize.ts (rules app, format, pages), pages.ts; importer.ts drop filter; icons-extra.ts project, cube, swatch, frames, launch; styles/assets.css; tests/assets.test.ts
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+A project, document, model, design resource or image sequence opens in the viewer as a Glass panel: the engine's preview, the facts the engine read (assetFacts, one table per kind), Download, and for a Form project "Open in <App>". A kind can give the panel a richer body than the still (pages, a turntable, a player) through assetBody, keyed by kind or kind:subkind. The drop zone now passes every file with an extension to the engine, which skips what it does not know and counts it.
+
 ### engine/audiofmt.ts, ui/components/audioplayer.ts, trim.ts · the audio player and the Audio section
 - refers-to: audiofmt.ts (new); audioplayer.ts (new) createAudioPlayer; trim.ts (new) openTrim, honorTrim, isTrimming, moved out of editor.ts; viewer.ts showAudio, stopAudio, audioReady; types.ts MediaKind, the audio fields, LibrarySummary.audio, FilterName audio; store.ts LEGACY_SPECS audio, SortOrder duration; sidebar.ts, library.ts, grid.ts, infopanel.ts, organize.ts, pages.ts, importer.ts, libmanage.ts, curate.ts; icons-extra.ts audio, loop, volume, mute; styles/audio.css; tests/audio.test.ts
 - kind: feat

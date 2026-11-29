@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 
 from ..config import cache_dir
 from ..db import q1
-from . import thumbs
+from . import classify, thumbs
 
 SHAREABLE = "m.trashed_ts IS NULL AND m.private=0 AND m.hidden=0 AND m.live_of IS NULL"
 
@@ -56,11 +56,19 @@ def _cut_timed(ff: str, row, src: str, tmp: str, strip: bool) -> bool:
     return False
 
 
+def file_download(row, src: str, keep_location: bool) -> Optional[str]:
+    return src if os.path.isfile(src) else None
+
+
 def download_path(share, media_id: int) -> Optional[str]:
     from . import libraryfs
 
+    from . import classify
+
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     src = libraryfs.abs_path(row["rel_path"])
+    if classify.is_file_kind(row["kind"]):
+        return file_download(row, src, bool(share["include_location"]) and not row["location_hidden"])
     timed = row["kind"] in ("video", "audio")
     trimmed = timed and (row["trim_in"] is not None or row["trim_out"] is not None)
     if share["include_location"] and not row["location_hidden"] and not row["edit_json"] and not trimmed:
@@ -145,7 +153,7 @@ def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, s
     for pos, media_id in enumerate(ok, start=1):
         row = q1("SELECT * FROM media WHERE id=?", (media_id,))
         stem = f"{pos:04d}"
-        if row["kind"] in ("video", "audio"):
+        if row["kind"] in ("video", "audio") or classify.is_file_kind(row["kind"]):
             src = download_path(fake, media_id)
             if src is None:
                 counts["skipped"] += 1
@@ -170,7 +178,8 @@ def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, s
                 img.convert("RGB").save(os.path.join(folder, full), "JPEG", quality=90)
             img.thumbnail((640, 640))
             img.convert("RGB").save(os.path.join(folder, f"thumbs/{stem}.jpg"), "JPEG", quality=82)
-        entries.append({"full": full, "thumb": f"thumbs/{stem}.jpg", "kind": row["kind"], "title": row["title"] or "", "caption": row["caption"] or ""})
+        kind = "file" if classify.is_file_kind(row["kind"]) else row["kind"]
+        entries.append({"full": full, "thumb": f"thumbs/{stem}.jpg", "kind": kind, "name": row["name"], "title": row["title"] or "", "caption": row["caption"] or ""})
         counts["written"] += 1
     data = json.dumps({"title": title, "items": entries}).replace("</", "<\\/")
     with open(os.path.join(folder, "index.html"), "w", encoding="utf-8") as handle:
@@ -208,7 +217,7 @@ const D = {{data}};
 const grid = document.getElementById("grid"), view = document.getElementById("view"), stage = document.getElementById("stage"), cap = document.getElementById("cap");
 let at = -1;
 D.items.forEach((it, i) => { const a = document.createElement("a"); a.href = it.full; const img = document.createElement("img"); img.src = it.thumb; img.alt = it.title; img.loading = "lazy"; a.append(img); a.onclick = (e) => { e.preventDefault(); show(i); }; grid.append(a); });
-function show(i) { if (i < 0 || i >= D.items.length) return; at = i; const it = D.items[i]; const timed = it.kind === "video" || it.kind === "audio"; const m = document.createElement(timed ? it.kind : "img"); m.src = it.full; if (timed) m.controls = true; stage.replaceChildren(m); cap.textContent = [it.title, it.caption].filter(Boolean).join(" · "); view.hidden = false; }
+function show(i) { if (i < 0 || i >= D.items.length) return; at = i; const it = D.items[i]; const timed = it.kind === "video" || it.kind === "audio"; const m = document.createElement(timed ? it.kind : "img"); m.src = it.kind === "file" ? it.thumb : it.full; if (timed) m.controls = true; const parts = [m]; if (it.kind === "file") { const a = document.createElement("a"); a.href = it.full; a.download = it.name; a.textContent = it.name; a.className = "file"; parts.push(a); } stage.replaceChildren(...parts); cap.textContent = [it.title, it.caption].filter(Boolean).join(" · "); view.hidden = false; }
 view.querySelector(".close").onclick = () => { view.hidden = true; stage.replaceChildren(); };
 view.querySelector(".prev").onclick = () => show(at - 1); view.querySelector(".next").onclick = () => show(at + 1);
 document.addEventListener("keydown", (e) => { if (view.hidden) return; if (e.key === "Escape") view.querySelector(".close").onclick(); if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });

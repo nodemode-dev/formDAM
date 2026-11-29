@@ -66,7 +66,9 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
     width = height = None
     duration = None
     exif_ts = None
-    if kind == "image":
+    if classify.is_file_kind(kind):
+        pass
+    elif kind == "image":
         width, height, exif_ts = mediainfo.image_meta(path)
     elif kind == "audio":
         duration, exif_ts = mediainfo.audio_meta(path)
@@ -99,8 +101,12 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
     )
     if reference:
         ex("UPDATE media SET referenced=1 WHERE id=?", (media_id,))
-    if kind == "audio":
+    if kind not in classify.VISUAL_KINDS:
         ex("UPDATE media SET face_state=2, clip_state=2, ocr_text='' WHERE id=?", (media_id,))
+    if classify.is_file_kind(kind):
+        subkind = classify.subkind_of(name)
+        app = subkind if kind == "project" else None
+        ex("UPDATE media SET subkind=?, app_id=?, preview_state=0 WHERE id=?", (subkind, app, media_id))
     batch_id = getattr(_batch, "id", None)
     if batch_id:
         ex("UPDATE media SET batch_id=? WHERE id=?", (batch_id, media_id))
@@ -117,6 +123,10 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
         xmpsvc.import_sidecar(media_id, path, dest)
     except Exception:
         pass
+    if classify.is_file_kind(kind):
+        from . import assetwork
+
+        assetwork.kick()
     return {"status": "imported", "media_id": media_id, "id": media_id, "kind": kind, "rel_path": rel}
 
 

@@ -84,7 +84,7 @@ def import_upload(files: List[UploadFile] = File(...)):
     with tempfile.TemporaryDirectory(prefix="dam-drop-") as tmp:
         for upload in files:
             name = os.path.basename(upload.filename or "dropped")
-            if os.path.splitext(name)[1].lower() not in UPLOAD_EXTS:
+            if os.path.splitext(name)[1].lower() not in UPLOAD_EXTS and classify.media_kind(name)[0] is None:
                 counts["skipped"] += 1
                 continue
             local = os.path.join(tmp, name)

@@ -196,7 +196,7 @@ def scan_job(state: Dict[str, Any]) -> None:
     clusterer = _Clusterer()
     counts = {"scanned": 0, "faces": 0, "people_new": 0, "videos": 0, "failed": 0}
     state["counts"] = counts
-    rows = q("SELECT id, rel_path, kind FROM media WHERE face_state=0 AND trashed_ts IS NULL AND live_of IS NULL AND kind<>'audio' ORDER BY id")
+    rows = q("SELECT id, rel_path, kind FROM media WHERE face_state=0 AND trashed_ts IS NULL AND live_of IS NULL AND kind IN ('image','video') ORDER BY id")
     for row in rows:
         path = libraryfs.abs_path(row["rel_path"])
         frames: List[Tuple[float, Any]] = []

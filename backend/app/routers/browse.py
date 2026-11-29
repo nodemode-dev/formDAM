@@ -11,7 +11,7 @@ from .guard import ensure_visible
 router = APIRouter()
 
 MEDIA_TYPES = [
-    ("video", "Videos"), ("audio", "Audio"), ("live", "Live Photos"), ("selfie", "Selfies"), ("portrait", "Portrait"),
+    ("video", "Videos"), ("audio", "Audio"), ("project", "Form projects"), ("live", "Live Photos"), ("selfie", "Selfies"), ("portrait", "Portrait"),
     ("panorama", "Panoramas"), ("timelapse", "Time-lapse"), ("slomo", "Slo-mo"), ("cinematic", "Cinematic"),
     ("burst", "Bursts"), ("spatial", "Spatial"), ("long_exposure", "Long Exposure"), ("animated", "Animated"),
     ("raw", "RAW"), ("screenshot", "Screenshots"), ("screen_recording", "Screen Recordings"),

@@ -1,6 +1,8 @@
 import { api, fileUrl, stillUrl, thumbUrl } from "../../engine/api.js";
 import { countFmt, timeLabel, dayLabel } from "../../engine/format.js";
 import { closeViewer, dropFromCaches, markViewed, on, patched, saveMeta, setFavorite, state, stepViewer, trashMedia } from "../../engine/store.js";
+import { isFileKind } from "../../engine/assetkinds.js";
+import { createAssetView, type AssetView } from "./assetview.js";
 import { createAudioPlayer, type AudioPlayer } from "./audioplayer.js";
 import { createInfoPanel, type InfoPanel } from "./infopanel.js";
 import type { Media } from "../../engine/types.js";
@@ -188,6 +190,8 @@ export function mountViewer(host: HTMLElement): void {
   let liveHolder: HTMLElement;
   let audioHolder: HTMLElement;
   let player: AudioPlayer | null = null;
+  let assetHolder: HTMLElement;
+  let assetView: AssetView | null = null;
   let liveBtn: HTMLButtonElement;
   let stripSlot: HTMLElement;
   let infoPanel: HTMLElement;
@@ -238,7 +242,8 @@ export function mountViewer(host: HTMLElement): void {
     videoHolder = h("div", { class: "stage-video hidden" });
     liveHolder = h("div", { class: "stage-video stage-live hidden" });
     audioHolder = h("div", { class: "stage-audio hidden" });
-    zoomLayer = h("div", { class: "zoom-layer" }, imgA, imgB, videoHolder, liveHolder, audioHolder);
+    assetHolder = h("div", { class: "stage-asset hidden" });
+    zoomLayer = h("div", { class: "zoom-layer" }, imgA, imgB, videoHolder, liveHolder, audioHolder, assetHolder);
     zoomBox = h("div", { class: "zoom-box hidden" });
     const media = h("div", { class: "stage-media" }, zoomLayer, zoomBox);
     const stage = h("div", { class: "viewer-stage" }, media);
@@ -428,6 +433,23 @@ export function mountViewer(host: HTMLElement): void {
     player = null;
     audioHolder.classList.add("hidden");
     audioHolder.replaceChildren();
+    assetView?.dispose();
+    assetView = null;
+    assetHolder.classList.add("hidden");
+    assetHolder.replaceChildren();
+  }
+
+  function showAsset(item: Media): void {
+    mediaSeq++;
+    imgA.classList.remove("active");
+    imgB.classList.remove("active");
+    videoHolder.classList.add("hidden");
+    videoHolder.replaceChildren();
+    stopLive();
+    stopAudio();
+    assetView = createAssetView(item);
+    assetHolder.replaceChildren(assetView.el);
+    assetHolder.classList.remove("hidden");
   }
 
   function showAudio(item: Media): void {
@@ -491,6 +513,7 @@ export function mountViewer(host: HTMLElement): void {
     resetZoom(false);
     if (item.kind === "video") showVideo(id);
     else if (item.kind === "audio") showAudio(item);
+    else if (isFileKind(item.kind)) showAsset(item);
     else showImage(id, item.name);
     liveBtn.classList.toggle("hidden", !(item.kind === "image" && item.live_video_id));
 
