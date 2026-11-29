@@ -168,8 +168,23 @@ export function swatchesOf(facts: AssetFacts): Swatch[] {
     && /^#[0-9a-f]{6}$/i.test((s as Swatch).hex));
 }
 
+export function documentFacts(facts: AssetFacts): FactRow[] {
+  const count = (key: string, label: string): FactRow => {
+    const value = num(facts, key);
+    return [label, value !== null ? String(value) : ""];
+  };
+  const sheets = list(facts, "sheet_names");
+  return [
+    ["Format", str(facts, "format")], ["Title", str(facts, "title")], ["Author", str(facts, "author")],
+    count("pages", "Pages"), count("slides", "Slides"), count("sheets", "Sheets"), ["Sheet names", sheets],
+    count("rows", "Rows"), count("columns", "Columns"), count("words", "Words"), count("lines", "Lines"),
+    ["Created with", str(facts, "creator") || str(facts, "application")], ["PDF version", str(facts, "version")],
+  ];
+}
+
 const FACTS: Readonly<Record<string, (facts: AssetFacts) => FactRow[]>> = {
   project: projectFacts,
+  document: documentFacts,
   sequence: sequenceFacts,
   "resource:font": fontFacts,
   "resource:lut": lutFacts,

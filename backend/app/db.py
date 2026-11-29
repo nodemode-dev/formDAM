@@ -374,6 +374,8 @@ def media_dict(row: sqlite3.Row) -> Dict[str, Any]:
     d["hidden"] = bool(d.get("hidden"))
     for heavy in ("exif_json", "iptc_json", "lookup_json"):
         d.pop(heavy, None)
+    if d.get("kind") in ("project", "document", "model", "resource", "sequence") and d.get("ocr_text"):
+        d["ocr_text"] = d["ocr_text"][:2000]
     raw = d.pop("asset_json", None)
     try:
         d["asset"] = json.loads(raw) if raw else {}

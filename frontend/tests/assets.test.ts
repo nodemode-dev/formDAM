@@ -46,3 +46,10 @@ describe("design resources and sequences", () => {
     expect(clockLabel(65)).toBe("1:05");
   });
 });
+
+describe("documents", () => {
+  it("lists the counts a document has", () => {
+    const rows = assetFacts({ kind: "document", subkind: "xlsx", pages: 2, asset: { format: "Excel workbook", sheets: 2, sheet_names: ["Tides", "Notes"] } });
+    expect(rows).toEqual([["Format", "Excel workbook"], ["Sheets", "2"], ["Sheet names", "Tides, Notes"]]);
+  });
+});

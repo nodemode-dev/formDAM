@@ -32,7 +32,7 @@ FLAGS = {
     "favorite": "m.favorite=1", "photo": "m.kind='image'", "video": "m.kind='video'", "audio": "m.kind='audio'",
     "project": "m.kind='project'", "has_preview": "m.preview_state=1",
     "sequence": "m.kind='sequence'", "camera_raw_video": "m.subkind='camera_raw'",
-    "resource": "m.kind='resource'", "font": "(m.kind='resource' AND m.subkind='font')",
+    "document": "m.kind='document'", "resource": "m.kind='resource'", "font": "(m.kind='resource' AND m.subkind='font')",
     "lut": "(m.kind='resource' AND m.subkind='lut')", "caption": "(m.kind='resource' AND m.subkind='caption')",
     "palette": "(m.kind='resource' AND m.subkind='palette')", "lottie": "(m.kind='resource' AND m.subkind='lottie')",
     "cover_art": "m.has_cover=1", "lossless": "(m.audio_codec IN ('flac','alac','wavpack','ape','tta') OR m.audio_codec LIKE 'pcm%')",

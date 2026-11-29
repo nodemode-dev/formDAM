@@ -13,3 +13,4 @@ pyzipper==0.4.0
 resvg_py==0.5.0
 fonttools==4.69.1
 brotli==1.2.1
+pypdfium2==5.15.2

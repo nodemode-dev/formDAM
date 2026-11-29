@@ -28,6 +28,13 @@ RESOURCE_EXTS = {
     "vtt": ("caption", "text/vtt"), "ase": ("palette", "application/octet-stream"), "lottie": ("lottie", "application/zip"),
 }
 LOTTIE_JSON = ("resource", "application/json", "lottie")
+DOCUMENT_EXTS = {
+    "pdf": "application/pdf", "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "csv": "text/csv",
+    "tsv": "text/tab-separated-values", "md": "text/markdown", "markdown": "text/markdown", "txt": "text/plain",
+    "rtf": "application/rtf", "idml": "application/vnd.adobe.indesign-idml-package",
+}
 SEQUENCE_EXTS = {"exr", "dpx", "png", "tif", "tiff"}
 AUDIO_EXTS = {
     "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav", "aiff": "audio/aiff",
@@ -67,6 +74,8 @@ def file_kind(name: str):
     from . import formapps
 
     ext = ext_of(name)
+    if ext in DOCUMENT_EXTS:
+        return "document", DOCUMENT_EXTS[ext], ext
     if ext in RESOURCE_EXTS:
         subkind, mime = RESOURCE_EXTS[ext]
         return "resource", mime, subkind

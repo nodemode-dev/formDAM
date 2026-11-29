@@ -1,14 +1,15 @@
+import io
 import os
 import secrets
 import subprocess
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from ..config import cache_dir
 from ..db import q1
 from ..dedup.visual import ffmpeg_path
-from ..services import assetstore, assetwork, classify, formapps, libraryfs
+from ..services import assetstore, assetwork, classify, docres, formapps, libraryfs
 from .files import _path
 from .guard import ensure_visible
 from .revalidate import NO_STORE, REVALIDATE, must_not_store, revalidated_file
@@ -142,3 +143,36 @@ def media_cues(media_id: int, request: Request):
     if cues is None:
         cues, _ = captionres.parse(_original_bytes(row)[: captionres.MAX_BYTES].decode("utf-8", "replace"))
     return _json_response({"cues": cues}, guarded)
+
+
+PAGE_SIZES = (768, 1536)
+
+
+@router.get("/media/{media_id}/page/{index}")
+def media_page(media_id: int, index: int, request: Request, w: int = 1536):
+    row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+    ensure_visible(row, request)
+    if row["kind"] != "document" or row["subkind"] != "pdf":
+        raise HTTPException(415, detail="Only PDF documents have page images")
+    size = PAGE_SIZES[0] if w <= PAGE_SIZES[0] else PAGE_SIZES[1]
+    if index < 0 or (row["pages"] is not None and index >= row["pages"]):
+        raise HTTPException(404, detail="No such page")
+    guarded = must_not_store(row)
+    cached = assetstore.extra_path(media_id, f"page{index}_{size}", "webp")
+    if not guarded and os.path.isfile(cached):
+        return revalidated_file(request, cached, "image/webp")
+    source = _original_bytes(row) if guarded else libraryfs.abs_path(row["rel_path"])
+    try:
+        img = docres.render_page(source, index, size)
+    except Exception as exc:
+        raise HTTPException(422, detail="This page could not be drawn") from exc
+    if img is None:
+        raise HTTPException(404, detail="No such page")
+    if guarded:
+        out = io.BytesIO()
+        img.save(out, "WEBP", quality=82)
+        return Response(out.getvalue(), media_type="image/webp", headers={"Cache-Control": NO_STORE})
+    saved = assetstore.save_image(media_id, img, cached, size)
+    if saved is None:
+        raise HTTPException(409, detail="This item was protected while it was prepared")
+    return revalidated_file(request, saved, "image/webp")
