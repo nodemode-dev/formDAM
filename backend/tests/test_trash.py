@@ -31,3 +31,29 @@ def test_trash_lock_restore_and_delete(client, tmp_path):
     assert client.delete(f"/api/trash/{b}", headers=auth).status_code == 200
     assert not os.path.exists(on_disk)
     assert client.get(f"/api/media/{b}", headers=auth).status_code == 404
+
+
+def test_deleting_an_item_keeps_an_edit_file_another_item_uses(client, tmp_path):
+    import json
+
+    from app.db import ex
+    from app.services.extedit import edits_dir
+
+    src = tmp_path / "src"
+    os.makedirs(src)
+    pattern(320, 240).save(src / "one.jpg", "JPEG")
+    pattern(240, 320, "v").save(src / "two.jpg", "JPEG")
+    import_dir(client, src)
+    a, b = [m["id"] for m in client.get("/api/media").json()["items"]]
+    os.makedirs(edits_dir(), exist_ok=True)
+    shared = os.path.join(edits_dir(), f"{a}-1732000000-1.jpg")
+    own = os.path.join(edits_dir(), f"{a}-1732000001.jpg")
+    pattern(64, 48).save(shared, "JPEG")
+    pattern(64, 48).save(own, "JPEG")
+    ex("UPDATE media SET edit_json=? WHERE id=?", (json.dumps({"external": {"file": os.path.basename(shared)}}), b))
+
+    client.post(f"/api/media/{a}/trash", headers=HEADERS)
+    token = client.post("/api/vault/setup", json={"passkey": "trashkey"}, headers=HEADERS).json()["token"]
+    assert client.delete(f"/api/trash/{a}", headers={**HEADERS, "x-dam-vault": token}).status_code == 200
+    assert os.path.isfile(shared)
+    assert not os.path.exists(own)

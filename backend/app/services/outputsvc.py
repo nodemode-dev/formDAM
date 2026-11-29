@@ -142,6 +142,24 @@ def _copy_file_kind(src: Any, target: str, row) -> None:
         raise ExportError(f"{row['name']}: location could not be removed ({exc})") from exc
 
 
+def _free_target(path: str, taken: set, sidecar: bool) -> str:
+    base, ext = os.path.splitext(path)
+    cand, i = path, 1
+    while True:
+        side = os.path.splitext(cand)[0] + ".xmp"
+        busy = os.path.exists(cand) or cand in taken
+        if sidecar:
+            busy = busy or os.path.exists(side) or side in taken
+        if not busy:
+            break
+        cand = f"{base}-{i}{ext}"
+        i += 1
+    taken.add(cand)
+    if sidecar:
+        taken.add(os.path.splitext(cand)[0] + ".xmp")
+    return cand
+
+
 def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Optional[str]:
     from ..routers.render import source_of
 
@@ -153,7 +171,7 @@ def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Op
     base = renamesvc.safe(renamesvc.expand(opts.get("naming") or "{name}", dict(row), seq, opts.get("custom", "")))
     if opts.get("original") or row["kind"] != "image":
         ext = os.path.splitext(row["name"])[1]
-        target = filesvc._unique(os.path.join(folder, base + ext), taken)
+        target = _free_target(os.path.join(folder, base + ext), taken, bool(opts.get("sidecar")))
         if not opts.get("location", True) or row["location_hidden"] or opts.get("metadata") == "none":
             _copy_stripped(src, target, row, opts)
         elif isinstance(src, (bytes, bytearray)):
@@ -176,7 +194,7 @@ def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Op
         img = img.resize(size, Image.Resampling.LANCZOS)
     if fmt in ("JPEG", "HEIF") or img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    target = filesvc._unique(os.path.join(folder, base + ext), taken)
+    target = _free_target(os.path.join(folder, base + ext), taken, bool(opts.get("sidecar")))
     quality = int(opts.get("quality") or 90)
     kwargs: Dict[str, Any] = {}
     exif = _exif_bytes(src, row, opts)

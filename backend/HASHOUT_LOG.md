@@ -217,6 +217,49 @@ Every generated file sits in the thumbs folder under the media id ({id}_preview_
 
 An item could become hidden, trashed or private while its listen copy or waveform was being written, after the vault's settle step had already deleted the caches, so the new file outlived the protection. Every writer now re-reads the row after os.replace and deletes its file when the item is protected or vaulted. The flag is written before settle runs, so either settle sees the file or the writer sees the flag. A listen request that loses this race gets 409 and the window falls back as for any failed play. The audio thumb drawn from the waveform takes the same check.
 
+### app/routers/trash.py keychain_enable · wrong passkeys sent to save the passkey on the device count toward the same limit
+- refers-to: routers/trash.py keychain_enable; vault.py attempt_guard, attempt_failed, attempt_cleared; tests/test_f1_guard.py (one new test)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Saving the passkey to the device store checks it against the vault passkey first, so it answered right or wrong like vault unlock did, but without the limit on wrong passkeys. It now shares the vault's count: after 10 wrong passkeys within 5 minutes on either route, both answer 429, and a right passkey clears the count.
+### app/routers/library.py _disk_packet, app/services/xmpsvc.py merge_packet · a sidecar that is not UTF-8 is left alone, and one file's prefixes do not carry into the next
+- refers-to: routers/library.py _disk_packet; services/xmpsvc.py merge_packet; tests/test_p1_xmp.py (two new tests)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+The Disk browser read another tool's sidecar with undecodable bytes replaced, so merging a rating into a sidecar saved in another encoding would have rewritten its text with replacement characters. It now reads strictly and leaves such a sidecar as it is, not counted as written. merge_packet registers a sidecar's own namespace prefixes so they serialize under their own names; those registrations are process wide, so a sidecar that used an older prefix for a known namespace (xap for xmp) changed the prefix of every later merge. The known prefixes are registered again after each merge.
+### app/services/native_picker.py _mac, _windows · the starting folder reaches the system dialog as data, never inside the script text
+- refers-to: services/native_picker.py SEED_ENV (new), _run, _mac, _windows; tests/test_native_picker.py (new)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+The Windows picker put the starting folder inside a single-quoted PowerShell string and turned away only the ASCII apostrophe, but PowerShell also reads the curly single quotes as quotes, so a folder name could end the string. The macOS picker did the same with a double-quoted AppleScript string. Windows now reads the folder from the `FORMDAM_PICK_INITIAL` environment variable of the PowerShell child (`$env:FORMDAM_PICK_INITIAL`). macOS passes the absolute folder as the script's first argument (`on run argv`, `item 1 of argv`); `system attribute` was tried and rejected because it decodes the variable as Mac Roman and mangled a name with a curly quote. Folders whose names held a quote are now offered as the starting folder too, where before they were dropped. Linux already passed it as an argument. Checked here: the macOS script compiles with osacompile and argv kept a name with curly and straight quotes unchanged. Not run on Windows.
+### app/services/outputsvc.py _free_target · export with sidecars picks a name whose sidecar is free too
+- refers-to: services/outputsvc.py _free_target (new), export_one; tests/test_p1_xmp.py (one new test)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Only the exported image's name was made unique, so `<stem>.xmp` could replace a sidecar already in the destination folder (exporting beside the originals), and the two halves of a RAW and JPEG pair wrote the same sidecar. With the sidecar option on, a candidate name is used only when neither the image nor its `.xmp` exists or was taken earlier in the same export; the next free `-1`, `-2` name is used otherwise, and both names are recorded as taken. With the option off, naming is as before.
+### app/vaultcrypt.py purge, _edit_files_in_use · deleting an item for good keeps an edit file another item points at
+- refers-to: vaultcrypt.py purge, _edit_files_in_use (new); services/syncsvc.py _fetch_edit (unchanged); tests/test_trash.py (one new test)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Edit files are named `<id>-<stamp>[-n].ext` after the id on the device that made them, and sync copies them under that same name, so on another device the name can start with the id of an unrelated item. purge removed every `edits/<id>-*` file and could take another photo's edited version with it. It now skips any file named in another item's edit_json `external.file`. The files are not renamed on arrival, because the name travels inside the synced edit record.
+### app/routers/trash.py vault_setup, vault_unlock; app/routers/albums.py unlock_album; app/vault.py attempt_guard · the vault passkey is set only in the window, and wrong passkeys are limited
+- refers-to: routers/trash.py vault_setup, vault_unlock; routers/albums.py unlock_album; vault.py ATTEMPT_LIMIT, ATTEMPT_WINDOW, attempt_guard, attempt_failed, attempt_cleared (new); tests/test_f1_guard.py (two new tests)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Choosing the vault passkey decides who can open Hidden and Recently Deleted, so it is now a window or desktop shell action, the same rule device unlock already had; an automation token gets 403. Unlocking with a passkey still works for automation. After 10 wrong passkeys within 5 minutes, for the vault or for one album with its own passkey, the engine answers 429 until the oldest failure is 5 minutes old; a right passkey clears the count. The count lives in the engine process and starts empty at each launch.
+### app/routers/library.py disk_meta, app/services/xmpsvc.py merge_packet · a rating from the Disk browser keeps the rest of a sidecar written by another tool
+- refers-to: routers/library.py _disk_packet (new), disk_meta; services/xmpsvc.py owned_packet, merge_packet (new), write_sidecar; tests/test_p1_xmp.py (three new tests)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Setting a rating, label or keyword on a file in the Disk browser rebuilt its sidecar from the few fields formDAM reads, so develop settings, history and anything else another tool kept there were lost. The Disk browser now treats a sidecar the way write_sidecar does: one that formDAM wrote (x:xmptk="FormDAM") is rebuilt as before; one from another tool is parsed as XML and only xmp:Rating, xmp:Label, xmp:MetadataDate, dc:subject and lr:hierarchicalSubject on its first rdf:Description are changed, every other attribute and element is kept, and its namespace prefixes are registered so they serialize under their own names. A sidecar that does not parse is left as it is and the file is not counted as written. A file with no sidecar gets a new formDAM packet as before.
+
 ### ../setup/build_windows_app.bat WINDOWED · the Windows engine is frozen with no console of its own
 - refers-to: setup/build_windows_app.bat WINDOWED, FORMDAM_ENGINE_WINDOWED; desktop_entry.py the stream guard at the top, _Tee, _open_log; src-tauri/src/main.rs backend_command, forward_lines, read_port; tests/test_entry_streams.py (three new tests)
 - kind: decision
