@@ -201,3 +201,14 @@ def test_listen_copy_goes_with_trash_even_without_a_vault(client, tmp_path):
     assert client.post(f"/api/media/{media_id}/trash", headers=HEADERS).status_code == 200
     assert not os.path.exists(listen_path(media_id))
     assert not os.path.exists(waveform.cache_path(media_id))
+
+
+def test_a_sealed_wav_shows_its_waveform_without_ffmpeg(client, tmp_path, monkeypatch):
+    from app.services import waveform
+
+    item = one_audio(client, tmp_path)
+    token = client.post("/api/vault/setup", json={"passkey": "vaultkey9"}, headers=HEADERS).json()["token"]
+    client.post(f"/api/media/{item['id']}/hide", headers=HEADERS)
+    monkeypatch.setattr(waveform, "ffmpeg_path", lambda: None)
+    res = client.get(f"/api/media/{item['id']}/waveform", params={"n": 60}, headers={**HEADERS, "x-dam-vault": token})
+    assert res.status_code == 200 and len(res.json()["peaks"]) == 60

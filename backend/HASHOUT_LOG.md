@@ -1,5 +1,12 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### services/waveform.py decode · a sealed WAV draws its waveform without ffmpeg
+- refers-to: waveform.decode, _wave_peaks (path or file object); tests/test_audio_organise.py test_a_sealed_wav_shows_its_waveform_without_ffmpeg
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+PR #19's Linux engine tests failed in test_hidden_audio_is_sealed_and_still_plays with 409 on the waveform of the hidden WAV. The CI runner has no ffmpeg, and a protected item's waveform is decoded from its sealed bytes; decode() fell back to the standard library WAV reader only when it had a file path, so sealed bytes without ffmpeg gave no peaks and the route answered "ffmpeg is needed". Machines with ffmpeg on PATH (every one this branch was tested on) never reached that branch. decode() now reads WAV bytes through wave.open on a BytesIO when there is no path, the same reader a plain WAV uses. Reproduced with ffmpeg_path patched to None: 409 before, 200 with 60 peaks after.
+
 ### services/assetwork.py, modelres.py, imagex.py, decode.py, sequences.py, filestrip.py, docres.py, routers/assets.py · review fixes for file kinds
 - refers-to: assetwork _bounded, _text, process; modelres read_stl, _ply_header, read_ply, STL_VERTEX; imagex STILL_SCALE, gunzip_capped, svg_size, render_svg; decode.open_image DecompressionBombError; sequences RENDER_PAD, _looks_rendered, group, pack date clamp; filestrip _is_zip, strip_file, text_located, JSON_LATLON, EXR_TEXT_SCAN; docres _whole_utf8, delimited, _Zip; routers/assets.py _original_bytes, media_lottie, media_mesh; tests/test_formats_extra.py test_sequence_grouping_rules
 - kind: fix

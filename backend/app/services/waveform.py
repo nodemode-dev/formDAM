@@ -1,3 +1,4 @@
+import io
 import json
 import math
 import os
@@ -5,7 +6,7 @@ import secrets
 import subprocess
 import threading
 import wave
-from typing import Iterable, List, Optional
+from typing import BinaryIO, Iterable, List, Optional, Union
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -123,7 +124,7 @@ def _ffmpeg_peaks(binary: str, src: Optional[str], data: Optional[bytes], durati
     return normalise(pool(found, buckets))
 
 
-def _wave_peaks(src: str, buckets: int) -> Optional[List[float]]:
+def _wave_peaks(src: Union[str, BinaryIO], buckets: int) -> Optional[List[float]]:
     try:
         with wave.open(src, "rb") as handle:
             width, channels = handle.getsampwidth(), handle.getnchannels()
@@ -151,6 +152,8 @@ def decode(src: Optional[str] = None, data: Optional[bytes] = None, duration: Op
             return found
     if src and os.path.isfile(src):
         return _wave_peaks(src, buckets)
+    if data is not None:
+        return _wave_peaks(io.BytesIO(data), buckets)
     return None
 
 
