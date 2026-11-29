@@ -1,7 +1,9 @@
 import { api, fileUrl, stillUrl, thumbUrl } from "../../engine/api.js";
 import { countFmt, timeLabel, dayLabel } from "../../engine/format.js";
 import { closeViewer, dropFromCaches, markViewed, on, patched, saveMeta, setFavorite, state, stepViewer, trashMedia } from "../../engine/store.js";
+import { createAudioPlayer, type AudioPlayer } from "./audioplayer.js";
 import { createInfoPanel, type InfoPanel } from "./infopanel.js";
+import type { Media } from "../../engine/types.js";
 import { h } from "../dom.js";
 import { iconEl, iconInto } from "../icons.js";
 import { toast } from "../toast.js";
@@ -32,6 +34,7 @@ export const viewerHooks: {
   refreshInfo?: () => void;
   reloadStill?: () => void;
   videoReady?: (video: HTMLVideoElement, id: number) => void;
+  audioReady?: (audio: HTMLAudioElement, id: number) => void;
   toolbar: Array<(id: () => number | null) => HTMLElement>;
   keys: Array<(event: KeyboardEvent, id: number) => boolean>;
 } = { toolbar: [], keys: [] };
@@ -183,6 +186,8 @@ export function mountViewer(host: HTMLElement): void {
   let imgB: HTMLImageElement;
   let videoHolder: HTMLElement;
   let liveHolder: HTMLElement;
+  let audioHolder: HTMLElement;
+  let player: AudioPlayer | null = null;
   let liveBtn: HTMLButtonElement;
   let stripSlot: HTMLElement;
   let infoPanel: HTMLElement;
@@ -232,7 +237,8 @@ export function mountViewer(host: HTMLElement): void {
     imgB = h("img", { class: "stage-img", alt: "" }) as HTMLImageElement;
     videoHolder = h("div", { class: "stage-video hidden" });
     liveHolder = h("div", { class: "stage-video stage-live hidden" });
-    zoomLayer = h("div", { class: "zoom-layer" }, imgA, imgB, videoHolder, liveHolder);
+    audioHolder = h("div", { class: "stage-audio hidden" });
+    zoomLayer = h("div", { class: "zoom-layer" }, imgA, imgB, videoHolder, liveHolder, audioHolder);
     zoomBox = h("div", { class: "zoom-box hidden" });
     const media = h("div", { class: "stage-media" }, zoomLayer, zoomBox);
     const stage = h("div", { class: "viewer-stage" }, media);
@@ -240,7 +246,7 @@ export function mountViewer(host: HTMLElement): void {
     media.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
       const item = state.byId.get(currentId() ?? -1);
-      if (!item || item.kind === "video") return;
+      if (!item || item.kind !== "image") return;
       if (zScale === 1 && !(event.target as HTMLElement).classList.contains("stage-img")) return;
       const rect = media.getBoundingClientRect();
       const startX = event.clientX;
@@ -417,8 +423,30 @@ export function mountViewer(host: HTMLElement): void {
     liveBtn.classList.add("playing");
   }
 
+  function stopAudio(): void {
+    player?.dispose();
+    player = null;
+    audioHolder.classList.add("hidden");
+    audioHolder.replaceChildren();
+  }
+
+  function showAudio(item: Media): void {
+    mediaSeq++;
+    imgA.classList.remove("active");
+    imgB.classList.remove("active");
+    videoHolder.classList.add("hidden");
+    videoHolder.replaceChildren();
+    stopLive();
+    stopAudio();
+    player = createAudioPlayer(item);
+    audioHolder.replaceChildren(player.el);
+    audioHolder.classList.remove("hidden");
+    viewerHooks.audioReady?.(player.audio, item.id);
+  }
+
   function showImage(id: number, name: string): void {
     const seq = ++mediaSeq;
+    stopAudio();
     videoHolder.classList.add("hidden");
     videoHolder.replaceChildren();
     stopLive();
@@ -447,6 +475,7 @@ export function mountViewer(host: HTMLElement): void {
     imgA.classList.remove("active");
     imgB.classList.remove("active");
     stopLive();
+    stopAudio();
     videoHolder.classList.remove("hidden");
     const video = h("video", { src: fileUrl(id), controls: true, autoplay: true, playsinline: true }) as HTMLVideoElement;
     videoHolder.replaceChildren(video);
@@ -461,6 +490,7 @@ export function mountViewer(host: HTMLElement): void {
 
     resetZoom(false);
     if (item.kind === "video") showVideo(id);
+    else if (item.kind === "audio") showAudio(item);
     else showImage(id, item.name);
     liveBtn.classList.toggle("hidden", !(item.kind === "image" && item.live_video_id));
 
@@ -496,6 +526,7 @@ export function mountViewer(host: HTMLElement): void {
     const id = currentId();
     if (id === null) {
       if (root) {
+        stopAudio();
         root.classList.remove("open");
         const dead = root;
         setTimeout(() => dead.remove(), 170);
@@ -523,6 +554,7 @@ export function mountViewer(host: HTMLElement): void {
     if (!state.viewer) return;
     const shown = currentId();
     if (shown !== null && viewerHooks.keys.some((fn) => fn(event, shown))) return;
+    if (player && player.key(event)) return;
     if (event.key === "Escape") closeViewer();
     if (event.key === "ArrowLeft") stepViewer(-1);
     if (event.key === "ArrowRight") stepViewer(1);

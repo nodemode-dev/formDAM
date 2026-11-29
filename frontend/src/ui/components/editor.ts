@@ -1,5 +1,4 @@
 import { api, thumbUrl, thumbVersions } from "../../engine/api.js";
-import { formatDuration } from "../../engine/format.js";
 import { patchMedia, state as store } from "../../engine/store.js";
 import type { Media } from "../../engine/types.js";
 import type { CtxEntry } from "../contextmenu.js";
@@ -10,6 +9,7 @@ import { promptText } from "../prompt.js";
 import { toast } from "../toast.js";
 import { tileHooks } from "./grid.js";
 import { selectbarExtras } from "./selectbar.js";
+import { honorTrim, isTrimming, openTrim } from "./trim.js";
 import { viewerHooks } from "./viewer.js";
 
 type Dict = Record<string, unknown>;
@@ -110,8 +110,8 @@ export async function copyEdits(id: number): Promise<void> {
 }
 
 export function openEditor(item: Media): void {
-  if (open) return;
-  if (item.kind === "video") {
+  if (open || isTrimming()) return;
+  if (item.kind === "video" || item.kind === "audio") {
     openTrim(item);
     return;
   }
@@ -829,94 +829,10 @@ export function openEditor(item: Media): void {
   }, { once: true });
 }
 
-function openTrim(item: Media): void {
-  open = true;
-  const video = h("video", { src: `/api/media/${item.id}/file`, controls: true, playsinline: true, class: "trim-video" }) as HTMLVideoElement;
-  const inRange = h("input", { type: "range", min: "0", max: "1000", value: "0", class: "ed-range" }) as HTMLInputElement;
-  const outRange = h("input", { type: "range", min: "0", max: "1000", value: "1000", class: "ed-range" }) as HTMLInputElement;
-  const inVal = h("span", { class: "ed-val" }, "0:00");
-  const outVal = h("span", { class: "ed-val" }, "0:00");
-  let duration = item.duration ?? 0;
-  const t = (r: HTMLInputElement) => (Number(r.value) / 1000) * duration;
-  const sync = () => {
-    setText(inVal, formatDuration(t(inRange)));
-    setText(outVal, formatDuration(t(outRange)));
-  };
-  video.addEventListener("loadedmetadata", () => {
-    duration = video.duration || duration;
-    if (item.trim_in) inRange.value = String(Math.round((item.trim_in / duration) * 1000));
-    if (item.trim_out) outRange.value = String(Math.round((item.trim_out / duration) * 1000));
-    sync();
-  });
-  for (const [r, isIn] of [[inRange, true], [outRange, false]] as const) {
-    r.addEventListener("input", () => {
-      if (Number(inRange.value) >= Number(outRange.value) - 5) r.value = isIn ? String(Number(outRange.value) - 5) : String(Number(inRange.value) + 5);
-      video.currentTime = t(r);
-      sync();
-    });
-  }
-  const cancel = h("button", { class: "btn", type: "button" }, "Cancel");
-  const reset = h("button", { class: "btn", type: "button" }, "Reset Trim");
-  const asNew = h("button", { class: "btn", type: "button" }, "Save as New Clip");
-  const done = h("button", { class: "btn primary", type: "button" }, "Done");
-  const root = h("div", { class: "editor" },
-    h("div", { class: "ed-top" }, cancel, h("span", { class: "head-spacer" }), h("span", { class: "ed-title" }, `Trim ${item.name}`), h("span", { class: "head-spacer" }), reset, asNew, done),
-    h("div", { class: "trim-main" }, video,
-      h("div", { class: "trim-rows glass-panel" }, h("label", { class: "ed-row" }, h("span", { class: "ed-label" }, "Start"), inVal, inRange),
-        h("label", { class: "ed-row" }, h("span", { class: "ed-label" }, "End"), outVal, outRange))));
-  document.body.append(root);
-  requestAnimationFrame(() => root.classList.add("open"));
-  const escape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    event.preventDefault();
-    close();
-  };
-  window.addEventListener("keydown", escape, true);
-  const close = () => {
-    open = false;
-    window.removeEventListener("keydown", escape, true);
-    root.classList.remove("open");
-    setTimeout(() => root.remove(), 180);
-  };
-  const save = async (): Promise<boolean> => {
-    const tin = t(inRange);
-    const tout = t(outRange);
-    const body = { trim_in: tin > 0.05 ? tin : null, trim_out: tout < duration - 0.05 ? tout : null };
-    await api(`/media/${item.id}/trim`, { method: "POST", body: JSON.stringify(body) });
-    patchMedia([item.id], body as Partial<Media>);
-    return Boolean(body.trim_in || body.trim_out);
-  };
-  cancel.addEventListener("click", close);
-  reset.addEventListener("click", () => { inRange.value = "0"; outRange.value = "1000"; sync(); });
-  done.addEventListener("click", async () => { await save(); toast("Trim saved"); close(); });
-  asNew.addEventListener("click", async () => {
-    if (!(await save())) { toast("Move the start or end first"); return; }
-    try {
-      await api<{ id: number }>(`/media/${item.id}/trim/export`, { method: "POST" });
-      toast("Saved the trimmed clip as a new item");
-      close();
-    } catch (err) {
-      toast(String((err as Error).message), "error");
-    }
-  });
-}
-
-function honorTrim(video: HTMLVideoElement, id: number): void {
-  const item = store.byId.get(id);
-  if (!item || (!item.trim_in && !item.trim_out)) return;
-  video.addEventListener("loadedmetadata", () => { if (item.trim_in) video.currentTime = item.trim_in; }, { once: true });
-  video.addEventListener("timeupdate", () => {
-    if (item.trim_out && video.currentTime >= item.trim_out) {
-      video.pause();
-      video.currentTime = item.trim_in ?? 0;
-    }
-  });
-}
-
 function editEntries(item: Media): CtxEntry[] {
   const ids = store.selection.has(item.id) && store.selection.size > 1 ? [...store.selection] : [item.id];
-  const entries: CtxEntry[] = [{ label: item.kind === "video" ? "Trim..." : "Edit...", icon: item.kind === "video" ? "scissors" : "sliders", action: () => openEditor(item) }];
+  const timed = item.kind === "video" || item.kind === "audio";
+  const entries: CtxEntry[] = [{ label: timed ? "Trim..." : "Edit...", icon: timed ? "scissors" : "sliders", action: () => openEditor(item) }];
   if (item.kind === "image") {
     if (item.edit_json) entries.push({ label: "Copy Edits", icon: "copy", action: () => void copyEdits(item.id) });
     if (clipboard) entries.push({ label: "Paste Edits", icon: "copy", action: () => void pasteEdits(ids) });
@@ -940,7 +856,7 @@ export function registerEditor(): void {
     return btn;
   });
   viewerHooks.keys.push((event, id) => {
-    if (event.key !== "e" || event.metaKey || event.ctrlKey || open) return false;
+    if (event.key !== "e" || event.metaKey || event.ctrlKey || open || isTrimming()) return false;
     const target = event.target as HTMLElement | null;
     if (target && target.closest("input, textarea, select")) return false;
     const item = store.byId.get(id);
@@ -950,6 +866,7 @@ export function registerEditor(): void {
     return true;
   });
   viewerHooks.videoReady = honorTrim;
+  viewerHooks.audioReady = honorTrim;
   tileHooks.ctx.push(editEntries);
   selectbarExtras.push({ label: "Paste Edits", icon: "copy", handler: (ids) => { if (clipboard) void pasteEdits(ids); else toast("Copy edits from an edited photo first"); } });
   window.addEventListener("keydown", (event) => {

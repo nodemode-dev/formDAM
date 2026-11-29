@@ -334,9 +334,10 @@ export function tileFor(item: Media, context: () => number[], selectable = true,
   const badges = h("div", { class: "tile-badges" });
   if (item.favorite) badges.append(h("span", { class: "fav-mark" }, iconEl("heartFill")));
   if (item.kind === "video") badges.append(iconEl("video"));
+  if (item.kind === "audio") badges.append(iconEl("audio"));
   if (item.kind === "image" && item.live_video_id) badges.append(h("span", { class: "live-chip" }, "LIVE"));
   const parts: HTMLElement[] = [img, badges];
-  if (item.kind === "video" && item.duration) {
+  if ((item.kind === "video" || item.kind === "audio") && item.duration) {
     parts.push(h("span", { class: "tile-duration" }, formatDuration(item.duration)));
   }
   const tile = h("div", { class: "tile", "data-id": String(item.id) }, ...parts);
@@ -357,6 +358,7 @@ export function tileFor(item: Media, context: () => number[], selectable = true,
       { label: "Move to Trash", icon: "trash", danger: true, action: () => void trashMedia(item.id) },
     ]);
   });
+  if (item.kind === "audio") tile.append(h("span", { class: "kind-mark", title: "Audio" }, iconEl("audio")));
   if (item.kind === "video") {
     tile.append(h("span", { class: "kind-mark", title: "Video" }, iconEl("video")));
     let preview: HTMLVideoElement | null = null;

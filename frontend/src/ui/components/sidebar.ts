@@ -19,6 +19,7 @@ const PINNED: RowSpec[] = [
   { label: "Favorites", icon: "heart", hash: "#/f/favorites" },
   { label: "Recently Saved", icon: "save", hash: "#/f/recently_saved" },
   { label: "Videos", icon: "video", hash: "#/f/videos" },
+  { label: "Audio", icon: "audio", hash: "#/f/audio" },
   { label: "Screenshots", icon: "screenshot", hash: "#/f/screenshots" },
   { label: "People", icon: "people", hash: "#/people" },
   { label: "Memories", icon: "memory", hash: "#/memories" },

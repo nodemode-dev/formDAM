@@ -1,5 +1,16 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### engine/audiofmt.ts, ui/components/audioplayer.ts, trim.ts · the audio player and the Audio section
+- refers-to: audiofmt.ts (new); audioplayer.ts (new) createAudioPlayer; trim.ts (new) openTrim, honorTrim, isTrimming, moved out of editor.ts; viewer.ts showAudio, stopAudio, audioReady; types.ts MediaKind, the audio fields, LibrarySummary.audio, FilterName audio; store.ts LEGACY_SPECS audio, SortOrder duration; sidebar.ts, library.ts, grid.ts, infopanel.ts, organize.ts, pages.ts, importer.ts, libmanage.ts, curate.ts; icons-extra.ts audio, loop, volume, mute; styles/audio.css; tests/audio.test.ts
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+The viewer shows an audio item as a Glass panel: cover art or the waveform thumb, title, artist and album, the codec line, a waveform canvas to click or drag for seeking, play and pause, loop, mute and a volume slider whose value is kept in the ui preferences. The keys follow the common player keys and stay clear of the viewer's own: Space or K plays and pauses, J and L go back and forward five seconds, Shift+L loops, M mutes, Up and Down change the volume; the arrows still step between items and 0 to 9, X and . still rate, label, reject and favourite. The player plays the original and switches to the engine's /listen copy once if the original fails. A saved trim is honoured as for video, looping inside it when loop is on.
+
+The trim screen moved to trim.ts so editor.ts stays under the size limit; it uses the same player for audio and offers loudness normalising on Save as New Clip. The pure parts (codec, rate and channel labels, the peak resampling, the seek fraction, volume clamping and the key map) are in engine/audiofmt.ts so the tests reach them without a DOM.
+
+The tests run under Node 22 as in CI. Under Node 25 the three AMOLED tests fail before and after this change because Node's own localStorage shadows jsdom's; NODE_OPTIONS=--no-experimental-webstorage makes them pass.
+
 ### engine/theme.ts + ui/components/settings.ts · AMOLED Black, one more appearance setting
 - refers-to: theme.ts ThemePrefs.amoled, loadTheme, applyTheme (data-oled, tint, rgb), mirrorOled, OLED_MIRROR; settings.ts oledCheck, reset handler
 - kind: feat

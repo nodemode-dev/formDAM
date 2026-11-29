@@ -1,0 +1,29 @@
+.stage-audio { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
+.stage-audio.hidden { display: none; }
+.audio-player {
+  --wave-played: var(--accent);
+  --wave-ahead: var(--text-faint);
+  width: min(880px, 100%); display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4); border-radius: 14px;
+}
+.audio-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.audio-cover { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; flex: none; background: var(--glass-bg-2); }
+.audio-cover.is-wave { object-fit: contain; }
+.audio-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.audio-title { font-size: 17px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-sub { font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audio-spec { font-size: 12px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.wave-track { position: relative; height: 120px; cursor: pointer; border-radius: 8px; touch-action: none; }
+.wave-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wave-canvas { width: 100%; height: 100%; display: block; }
+.audio-player.no-wave .wave-track { height: 32px; }
+.audio-controls { display: flex; align-items: center; gap: var(--space-2); }
+.audio-clock { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.audio-volume { width: 110px; accent-color: var(--accent); }
+.audio-player .icon-btn.active { color: var(--accent); }
+.trim-audio { max-width: 880px; }
+@media (max-width: 560px) {
+  .audio-cover { width: 64px; height: 64px; }
+  .wave-track { height: 84px; }
+  .audio-volume { width: 72px; }
+}

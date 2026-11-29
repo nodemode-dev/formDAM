@@ -338,7 +338,7 @@ const RULE_FIELDS: Array<[string, string]> = [
   ["text", "Text in photo"], ["subject", "Subject"], ["visual", "Looks like"], ["iso", "ISO"], ["aperture", "Aperture"], ["focal", "Focal length"],
 ];
 const FLAG_VALUES: Array<[string, string]> = [
-  ["favorite", "Favorite"], ["photo", "Photo"], ["video", "Video"], ["raw", "RAW"], ["live", "Live Photo"],
+  ["favorite", "Favorite"], ["photo", "Photo"], ["video", "Video"], ["audio", "Audio"], ["raw", "RAW"], ["live", "Live Photo"],
   ["panorama", "Panorama"], ["selfie", "Selfie"], ["portrait", "Portrait"], ["slomo", "Slo-mo"], ["burst", "Burst"],
   ["screenshot", "Screenshot"], ["screen_recording", "Screen Recording"], ["edited", "Edited"], ["rejected", "Rejected"],
   ["located", "Has location"], ["not_located", "No location"], ["not_in_album", "Not in an album"],
@@ -532,7 +532,7 @@ export async function moveAlbumFlow(albumId: number): Promise<void> {
 export function openQuickFilters(anchor: HTMLElement): void {
   const rect = anchor.getBoundingClientRect();
   const flags: Array<[string, string]> = [
-    ["favorite", "Favorites"], ["photo", "Photos"], ["video", "Videos"], ["edited", "Edited"], ["raw", "RAW"],
+    ["favorite", "Favorites"], ["photo", "Photos"], ["video", "Videos"], ["audio", "Audio"], ["edited", "Edited"], ["raw", "RAW"],
     ["not_rejected", "Hide rejected"], ["located", "With location"], ["has_keywords", "With keywords"], ["not_in_album", "Not in an album"],
   ];
   const libs = ["personal_library", "shared_library"];

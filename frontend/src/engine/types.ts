@@ -1,10 +1,12 @@
+export type MediaKind = "image" | "video" | "audio";
+
 export interface Media {
   id: number;
   sha256: string;
   rel_path: string;
   name: string;
   size: number;
-  kind: "image" | "video";
+  kind: MediaKind;
   mime: string;
   width: number | null;
   height: number | null;
@@ -57,6 +59,17 @@ export interface Media {
   caption?: string | null;
   alt_text?: string | null;
   edit_json?: string | null;
+  audio_codec?: string | null;
+  sample_rate?: number | null;
+  channels?: number | null;
+  bit_depth?: number | null;
+  bitrate?: number | null;
+  artist?: string | null;
+  album_title?: string | null;
+  genre?: string | null;
+  track?: string | null;
+  release_year?: number | null;
+  has_cover?: number;
   edited_ts?: number | null;
   trim_in?: number | null;
   trim_out?: number | null;
@@ -158,6 +171,7 @@ export interface LibrarySummary {
   total: number;
   photos: number;
   videos: number;
+  audio: number;
   screenshots: number;
   screenrecs: number;
   favorites: number;
@@ -174,6 +188,7 @@ export type FilterName =
   | "favorites"
   | "photos"
   | "videos"
+  | "audio"
   | "screenshots"
   | "screenrecs"
   | "not_in_album"
