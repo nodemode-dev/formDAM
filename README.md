@@ -65,7 +65,7 @@
       <img src="docs/images/formDAM-viewer.webp" alt="The viewer open on a Venice waterfront photo with the info panel showing rating, labels, keywords, location and camera data" width="100%">
       <br><sub>The viewer with its info panel.</sub>
       <h3>Look closely, organize fast</h3>
-      Full-size photos and video with ratings, colour labels, keywords, location and exposure beside them. Everything works from the keyboard.
+      Full-size photos, video and audio with ratings, colour labels, keywords, location and exposure beside them. Everything works from the keyboard.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/formDAM-editor.webp" alt="The editor with the Adjust tab: lens corrections, light, colour, black and white and detail sliders beside a Venice photo" width="100%">
@@ -98,7 +98,7 @@
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, 23 camera RAW extensions, video via ffmpeg · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
+      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, 23 camera RAW extensions, video via ffmpeg, audio (MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, CAF, WMA) via ffmpeg, WAV also without it · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
     </td>
   </tr>
 </table>
@@ -124,7 +124,7 @@ All FormDAM builds are compiled and released from [FormCompiler](https://github.
 
 Prefer it in your browser, or want to contribute? Run the web UI straight from this repo.
 
-**Requires:** Python 3.10+, Node 20.19 or 22.12+. `ffmpeg` on PATH is optional and adds video thumbnails and video scanning. The desktop app, when no ffmpeg is installed, downloads its own LGPL build on first run, from the `formai-binaries` release first and the older `formcut-binaries` address second, and installs nothing that does not match the recorded SHA-256; a source run does not download it unless `FORM_FFMPEG_AUTO=1` is set.
+**Requires:** Python 3.10+, Node 20.19 or 22.12+. `ffmpeg` on PATH is optional and adds video thumbnails, video scanning, audio tags, cover art, waveforms for formats other than WAV, and playback of audio formats the window cannot play itself. The desktop app, when no ffmpeg is installed, downloads its own LGPL build on first run, from the `formai-binaries` release first and the older `formcut-binaries` address second, and installs nothing that does not match the recorded SHA-256; a source run does not download it unless `FORM_FFMPEG_AUTO=1` is set.
 
 ```sh
 git clone git@github.com:nodemode-dev/formDAM.git
