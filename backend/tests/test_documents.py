@@ -160,3 +160,27 @@ def test_rtf_text_reader():
     from app.services import docres
 
     assert docres.rtf_text("{\\rtf1{\\fonttbl{\\f0 Arial;}}\\f0 Hello \\u8364? world\\par next}") == "Hello \u20ac world\nnext"
+
+
+def test_huge_workbook_parts_preview_quickly(client, tmp_path):
+    import time
+
+    from app.services import assetwork, docres
+
+    shared = "<sst>" + "".join(f"<si><t>string {n}</t></si>" for n in range(400000)) + "</sst>"
+    sheet = ('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>3</v></c><c r="B1" t="inlineStr"><is><t>'
+             + "W" * 500000 + "</t></is></c></row>"
+             + "".join(f'<row r="{n}"><c r="A{n}"><v>{n}</v></c></row>' for n in range(2, 60000)) + "</sheetData></worksheet>")
+    src = tmp_path / "src"
+    os.makedirs(src)
+    ooxml(src / "big.xlsx", {"xl/workbook.xml": '<workbook><sheets><sheet name="Big"/></sheets></workbook>',
+                             "xl/sharedStrings.xml": shared, "xl/worksheets/sheet1.xml": sheet})
+    started = time.monotonic()
+    found = docres.xlsx(str(src / "big.xlsx"), {"name": "big.xlsx"})
+    assert time.monotonic() - started < 5
+    assert found.preview is not None and found.meta["sheets"] == 1
+    cells = docres.sheet_cells(sheet.encode()[: docres.PART_HEAD])
+    assert max(r for r, _c, _k, _v in cells) == docres.TABLE_ROWS - 1
+    assert docres.shared_strings(shared.encode(), {3}) == ["string 0", "string 1", "string 2", "string 3"]
+    bomb = b'<!DOCTYPE x [<!ENTITY a "aaaa">]><sst><si><t>&a;</t></si></sst>'
+    assert docres.shared_strings(bomb) == []

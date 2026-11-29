@@ -22,6 +22,9 @@ MAX_PLAIN = 32 * 1024 * 1024
 PAGE_LONG = 1024
 XML_CAP = 64 * 1024 * 1024
 TABLE_ROWS, TABLE_COLS = 18, 7
+PART_HEAD = 2 * 1024 * 1024
+CELL_SHOWN = 200
+DTD = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
 TAG = re.compile(r"<[^>]+>")
 W_TEXT = re.compile(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>")
 A_TEXT = re.compile(r"<a:t(?:\s[^>]*)?>([^<]*)</a:t>")
@@ -31,12 +34,6 @@ CORE = re.compile(r"<(dc:title|dc:creator|cp:lastModifiedBy|dc:subject)>([^<]*)<
 APP = re.compile(r"<(Pages|Words|Slides|Application)>([^<]*)</\1>")
 SLIDE = re.compile(r"^ppt/slides/slide(\d+)\.xml$")
 SHEET_NAME = re.compile(r'<sheet\b[^>]*\bname="([^"]*)"')
-CELL = re.compile(r'<c\b([^>]*)>(.*?)</c>', re.DOTALL)
-CELL_REF = re.compile(r'\br="([A-Z]+)(\d+)"')
-CELL_SHARED = re.compile(r'\bt="s"')
-CELL_V = re.compile(r"<v>([^<]*)</v>")
-CELL_IS = re.compile(r"<t[^>]*>([^<]*)</t>")
-SHARED_SI = re.compile(r"<si>(.*?)</si>", re.DOTALL)
 RTF_GROUP_SKIP = re.compile(r"\{\\\*[^{}]*\}|\{\\(?:fonttbl|colortbl|stylesheet|info|pict)[^{}]*(?:\{[^{}]*\}[^{}]*)*\}")
 RTF_HEX = re.compile(r"\\'([0-9a-fA-F]{2})")
 RTF_UNI = re.compile(r"\\u(-?\d+)\??")
@@ -62,6 +59,19 @@ class _Zip:
         if info is None:
             return None
         return zipsafe.read_member(self.archive, info, self.budget).decode("utf-8", "replace")
+
+    def head(self, name: str, limit: int = PART_HEAD) -> bytes:
+        info = self.names.get(name)
+        if info is None:
+            return b""
+        out = bytearray()
+        with self.archive.open(info) as handle:
+            while len(out) < limit:
+                block = handle.read(min(1 << 16, limit - len(out)))
+                if not block:
+                    break
+                out += block
+        return bytes(out)
 
     def raw(self, name: str) -> Optional[bytes]:
         info = self.names.get(name)
@@ -135,26 +145,90 @@ def _column(letters: str) -> int:
     return value - 1
 
 
-def _sheet_grid(xml: str, shared: List[str]) -> List[List[str]]:
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _events(data: bytes):
+    import xml.etree.ElementTree as ET
+
+    if DTD.search(data):
+        return
+    parser = ET.XMLPullParser(events=("start", "end"))
+    try:
+        parser.feed(data)
+        yield from parser.read_events()
+        parser.close()
+    except ET.ParseError:
+        yield from parser.read_events()
+
+
+def sheet_cells(data: bytes) -> List[Tuple[int, int, str, str]]:
+    cells: List[Tuple[int, int, str, str]] = []
+    ref, kind, value, inline = None, "", "", []
+    for event, elem in _events(data):
+        name = _local(elem.tag)
+        if event == "start" and name == "c":
+            ref, kind, value, inline = elem.get("r"), elem.get("t") or "", "", []
+        elif event == "end" and name == "v":
+            value = elem.text or ""
+        elif event == "end" and name == "t":
+            inline.append(elem.text or "")
+        elif event == "end" and name == "c" and ref:
+            match = re.match(r"([A-Z]+)(\d+)$", ref)
+            if match:
+                row = int(match.group(2)) - 1
+                if row >= TABLE_ROWS:
+                    break
+                cells.append((row, _column(match.group(1)), kind, value if value or kind != "inlineStr" else "".join(inline)))
+        elif event == "end" and name == "row":
+            elem.clear()
+    return cells
+
+
+def shared_strings(data: bytes, needed: Optional[set] = None) -> List[str]:
+    out: List[str] = []
+    parts: List[str] = []
+    top = max(needed) if needed else None
+    for event, elem in _events(data):
+        name = _local(elem.tag)
+        if event == "start" and name == "si":
+            parts = []
+        elif event == "end" and name == "t":
+            parts.append(elem.text or "")
+        elif event == "end" and name == "si":
+            out.append("".join(parts)[:CELL_SHOWN * 5])
+            elem.clear()
+            if top is not None and len(out) > top:
+                break
+    return out
+
+
+def _sheet_grid(cells: List[Tuple[int, int, str, str]], shared: List[str]) -> List[List[str]]:
     grid = [["" for _ in range(TABLE_COLS)] for _ in range(TABLE_ROWS)]
-    for attrs, body in CELL.findall(xml):
-        ref = CELL_REF.search(attrs)
-        if not ref:
+    for row, col, kind, value in cells:
+        if row >= TABLE_ROWS or col >= TABLE_COLS:
             continue
-        col, row = _column(ref.group(1)), int(ref.group(2)) - 1
-        if row >= TABLE_ROWS:
-            break
-        if col >= TABLE_COLS:
-            continue
-        value = CELL_V.search(body)
-        if CELL_SHARED.search(attrs) and value and value.group(1).isdigit():
-            idx = int(value.group(1))
+        if kind == "s" and value.isdigit():
+            idx = int(value)
             grid[row][col] = shared[idx] if idx < len(shared) else ""
-        elif value:
-            grid[row][col] = _text(value.group(1))
         else:
-            grid[row][col] = "".join(_text(t) for t in CELL_IS.findall(body))
+            grid[row][col] = value
     return grid
+
+
+def _fit(draw: ImageDraw.ImageDraw, text: str, face, width: float) -> str:
+    text = text[:CELL_SHOWN]
+    if draw.textlength(text, font=face) <= width:
+        return text
+    lo, hi = 0, len(text)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if draw.textlength(text[:mid], font=face) <= width:
+            lo = mid
+        else:
+            hi = mid - 1
+    return text[:lo]
 
 
 def table_image(grid: List[List[str]], size: int = PAGE_LONG) -> Image.Image:
@@ -171,9 +245,7 @@ def table_image(grid: List[List[str]], size: int = PAGE_LONG) -> Image.Image:
         for c, value in enumerate(line):
             x, y = c * cell_w, r * cell_h
             draw.rectangle([x, y, x + cell_w, y + cell_h], outline=(205, 198, 184))
-            text = value
-            while text and draw.textlength(text, font=face) > cell_w - 8:
-                text = text[:-1]
+            text = _fit(draw, value, face, cell_w - 8)
             draw.text((x + 4, y + cell_h * 0.2), text, font=face, fill=cards.PAGE_INK)
     return canvas
 
@@ -182,14 +254,17 @@ def xlsx(path: str, row: Dict[str, Any]) -> Extract:
     z = _Zip(path)
     try:
         props = _props(z)
-        sheets = [_text(n) for n in SHEET_NAME.findall(z.read("xl/workbook.xml") or "")]
-        shared = ["".join(_text(t) for t in CELL_IS.findall(si)) for si in SHARED_SI.findall(z.read("xl/sharedStrings.xml") or "")]
-        grid = _sheet_grid(z.read("xl/worksheets/sheet1.xml") or "", shared)
+        sheets = [_text(n) for n in SHEET_NAME.findall(z.head("xl/workbook.xml").decode("utf-8", "replace"))]
+        cells = sheet_cells(z.head("xl/worksheets/sheet1.xml"))
+        strings_part = z.head("xl/sharedStrings.xml")
     finally:
         z.close()
+    needed = {int(v) for _r, _c, kind, v in cells if kind == "s" and v.isdigit()}
+    shown = shared_strings(strings_part, needed) if needed else []
+    words = shared_strings(strings_part)
     meta = {"format": "Excel workbook", **props, "sheets": len(sheets), "sheet_names": sheets[:50]}
     return Extract(meta=meta, pages=len(sheets) or None, title=props.get("title") or None,
-                   text=_cap(" ".join(sheets + shared)), preview=table_image(grid))
+                   text=_cap(" ".join(sheets + words)), preview=table_image(_sheet_grid(cells, shown)))
 
 
 def _read_text(path: str) -> str:
