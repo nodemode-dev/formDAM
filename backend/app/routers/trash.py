@@ -155,8 +155,11 @@ def device_unlock_labels():
 @router.post("/vault/keychain/enable")
 def keychain_enable(body: PasskeyIn):
     stored = vault_hash()
+    attempt_guard("vault")
     if stored is None or not verify_passkey(body.passkey, stored):
+        attempt_failed("vault")
         raise HTTPException(401, detail="Wrong passkey")
+    attempt_cleared("vault")
     entry = _ctrl_roundtrip("KCSTORE", passkey=body.passkey)
     if not entry.get("ok"):
         raise HTTPException(500, detail=f"The shell could not save the passkey to {device_labels()['store']}")

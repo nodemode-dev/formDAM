@@ -186,3 +186,16 @@ def test_repeated_wrong_vault_passkeys_are_slowed_down(client):
     assert client.post("/api/vault/unlock", json={"passkey": "right-key"}, headers=HEADERS).status_code == 429
     vault.attempt_cleared("vault")
     assert client.post("/api/vault/unlock", json={"passkey": "right-key"}, headers=HEADERS).status_code == 200
+
+
+def test_wrong_passkeys_to_the_device_store_count_toward_the_same_limit(client):
+    from app import vault
+
+    vault.attempt_cleared("vault")
+    assert client.post("/api/vault/setup", json={"passkey": "right-key"}, headers=HEADERS).status_code == 200
+    codes = [client.post("/api/vault/keychain/enable", json={"passkey": f"wrong-{i}"}, headers=HEADERS).status_code
+             for i in range(vault.ATTEMPT_LIMIT)]
+    assert codes == [401] * vault.ATTEMPT_LIMIT
+    assert client.post("/api/vault/keychain/enable", json={"passkey": "right-key"}, headers=HEADERS).status_code == 429
+    assert client.post("/api/vault/unlock", json={"passkey": "right-key"}, headers=HEADERS).status_code == 429
+    vault.attempt_cleared("vault")
