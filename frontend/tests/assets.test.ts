@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetFacts, clockLabel, countLine, isFileKind, kindIcon, kindLabel, openLabel, swatchesOf } from "../src/engine/assetkinds";
+import { assetFacts, clockLabel, countLine, isFileKind, kindIcon, kindLabel, openLabel, rotatePoint, swatchesOf } from "../src/engine/assetkinds";
 
 describe("Form project files", () => {
   it("names the app to open in, only for projects", () => {
@@ -51,5 +51,17 @@ describe("documents", () => {
   it("lists the counts a document has", () => {
     const rows = assetFacts({ kind: "document", subkind: "xlsx", pages: 2, asset: { format: "Excel workbook", sheets: 2, sheet_names: ["Tides", "Notes"] } });
     expect(rows).toEqual([["Format", "Excel workbook"], ["Sheets", "2"], ["Sheet names", "Tides, Notes"]]);
+  });
+});
+
+describe("3D models", () => {
+  it("states polygons, bounds and materials", () => {
+    const rows = assetFacts({ kind: "model", subkind: "glb", pages: null, asset: { format: "GLB", triangles: 12000, size: [2, 1, 0.25], units: "m", materials: ["Brass"] } });
+    expect(rows).toEqual([["Format", "GLB"], ["Triangles", "12,000"], ["Bounding size", "2 x 1 x 0.25 m"], ["Materials", "Brass"]]);
+  });
+
+  it("turns points about the vertical axis", () => {
+    const [x, y, z] = rotatePoint(1, 0, 0, Math.PI / 2, 0);
+    expect(Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9 && Math.abs(z + 1) < 1e-9).toBe(true);
   });
 });

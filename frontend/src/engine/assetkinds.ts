@@ -182,8 +182,34 @@ export function documentFacts(facts: AssetFacts): FactRow[] {
   ];
 }
 
+function sizeLine(facts: AssetFacts): string {
+  const size = facts.size;
+  if (!Array.isArray(size) || size.length !== 3 || !size.every((v) => typeof v === "number")) return "";
+  const unit = str(facts, "units");
+  const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Number(v.toPrecision(4)).toString());
+  return `${size.map(fmt).join(" x ")}${unit ? ` ${unit}` : ""}`;
+}
+
+export function modelFacts(facts: AssetFacts): FactRow[] {
+  const n = (key: string) => (num(facts, key) !== null ? (num(facts, key) as number).toLocaleString("en-US") : "");
+  return [
+    ["Format", str(facts, "format")], ["Triangles", n("triangles")], ["Vertices", n("vertices")], ["Points", n("points")],
+    ["Bounding size", sizeLine(facts)], ["Meshes", n("meshes")], ["Materials", list(facts, "materials")],
+    ["Solids", n("solids")], ["Faces", n("faces")], ["Entities", n("entities")], ["Schema", str(facts, "schema")],
+    ["Made with", str(facts, "generator")], ["Note", str(facts, "note")],
+  ];
+}
+
+export function rotatePoint(x: number, y: number, z: number, yaw: number, pitch: number): [number, number, number] {
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const rx = cy * x + sy * z;
+  const rz = -sy * x + cy * z;
+  return [rx, cp * y - sp * rz, sp * y + cp * rz];
+}
+
 const FACTS: Readonly<Record<string, (facts: AssetFacts) => FactRow[]>> = {
   project: projectFacts,
+  model: modelFacts,
   document: documentFacts,
   sequence: sequenceFacts,
   "resource:font": fontFacts,

@@ -176,3 +176,20 @@ def media_page(media_id: int, index: int, request: Request, w: int = 1536):
     if saved is None:
         raise HTTPException(409, detail="This item was protected while it was prepared")
     return revalidated_file(request, saved, "image/webp")
+
+
+@router.get("/media/{media_id}/mesh")
+def media_mesh(media_id: int, request: Request):
+    from ..services import modelres
+
+    row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+    ensure_visible(row, request)
+    if row["kind"] != "model":
+        raise HTTPException(415, detail="Only 3D models have a mesh")
+    guarded = must_not_store(row)
+    mesh = None if guarded else assetstore.load_json(media_id, "mesh")
+    if mesh is None and guarded:
+        mesh = modelres.mesh_from_bytes(_original_bytes(row), (row["subkind"] or "").lower())
+    if mesh is None:
+        raise HTTPException(404, detail="No viewable mesh for this model")
+    return _json_response(mesh, guarded)

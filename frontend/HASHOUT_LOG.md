@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/assetbodies.ts · pages and the turntable
+- refers-to: assetbodies.ts pdfBody, excerptBody, modelBody, drawMesh; assetkinds.ts documentFacts, modelFacts, rotatePoint; library.ts, sidebar.ts, store.ts, organize.ts, pages.ts Documents and 3D Models; styles/assets.css
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+A PDF opens on its first page with Previous and Next through the engine's page images; other documents show their preview beside the first 2000 characters of their text. A 3D model opens as a canvas turntable drawn in the window (painter's order, flat shading, the same light as the engine's still), turning on its own until dragged.
+
 ### ui/components/assetbodies.ts · resource bodies in the viewer
 - refers-to: assetbodies.ts (new) fontBody, paletteBody, captionBody, lottieBody, registerAssetBodies; assetkinds.ts fontFacts, lutFacts, captionFacts, paletteFacts, lottieFacts, sequenceFacts, clockLabel, swatchesOf; main.ts registerAssetBodies; library.ts, sidebar.ts, store.ts, organize.ts, pages.ts Design Resources; viewer.ts playable-copy fallback for video; package.json lottie-web 5.12.2; styles/assets.css
 - kind: feat

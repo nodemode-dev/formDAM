@@ -35,6 +35,12 @@ DOCUMENT_EXTS = {
     "tsv": "text/tab-separated-values", "md": "text/markdown", "markdown": "text/markdown", "txt": "text/plain",
     "rtf": "application/rtf", "idml": "application/vnd.adobe.indesign-idml-package",
 }
+MODEL_EXTS = {
+    "glb": "model/gltf-binary", "gltf": "model/gltf+json", "fbx": "application/octet-stream", "obj": "model/obj",
+    "stl": "model/stl", "ply": "application/x-ply", "usd": "model/vnd.usd", "usda": "model/vnd.usda",
+    "usdc": "model/vnd.usd", "usdz": "model/vnd.usdz+zip", "abc": "application/x-alembic", "step": "model/step",
+    "stp": "model/step", "iges": "model/iges", "igs": "model/iges",
+}
 SEQUENCE_EXTS = {"exr", "dpx", "png", "tif", "tiff"}
 AUDIO_EXTS = {
     "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav", "aiff": "audio/aiff",
@@ -76,6 +82,8 @@ def file_kind(name: str):
     ext = ext_of(name)
     if ext in DOCUMENT_EXTS:
         return "document", DOCUMENT_EXTS[ext], ext
+    if ext in MODEL_EXTS:
+        return "model", MODEL_EXTS[ext], ext
     if ext in RESOURCE_EXTS:
         subkind, mime = RESOURCE_EXTS[ext]
         return "resource", mime, subkind

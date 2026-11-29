@@ -12,7 +12,7 @@ EXR_LOCATION = {"latitude", "longitude", "altitude"}
 DPX_USER_START = 2048
 RASTER_MEMBERS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
 TEXT_MEMBERS = {".json", ".xml", ".rels", ".txt", ".md", ".csv", ".tsv", ".srt", ".vtt", ".svg", ".html", ".htm", ".css",
-                ".cube", ".3dl", ".obj", ".mtl", ".gltf", ".usda", ".idml", ".plist", ".yaml", ".yml", ".toml", ".ini"}
+                ".cube", ".3dl", ".obj", ".mtl", ".gltf", ".usda", ".step", ".stp", ".iges", ".igs", ".idml", ".plist", ".yaml", ".yml", ".toml", ".ini"}
 ARCHIVE_MEMBERS = {".zip", ".lottie", ".formpkg"}
 FONT_MEMBERS = {".ttf", ".otf", ".woff", ".woff2"}
 NAMED_BINARY = {".ase"}

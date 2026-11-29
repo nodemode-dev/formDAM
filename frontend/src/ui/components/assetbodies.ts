@@ -1,5 +1,5 @@
 import { api, fileUrl, thumbUrl } from "../../engine/api.js";
-import { clockLabel, swatchesOf } from "../../engine/assetkinds.js";
+import { clockLabel, rotatePoint, swatchesOf } from "../../engine/assetkinds.js";
 import type { Media } from "../../engine/types.js";
 import { h } from "../dom.js";
 import { assetBody } from "./assetview.js";
@@ -81,7 +81,81 @@ function excerptBody(item: Media): HTMLElement {
   return text ? h("div", { class: "asset-doc" }, preview, h("div", { class: "asset-excerpt" }, text)) : preview;
 }
 
+interface ViewerMesh { positions: number[]; indices: number[]; points: boolean }
+
+function drawMesh(canvas: HTMLCanvasElement, mesh: ViewerMesh, yaw: number, pitch: number): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width, hgt = canvas.height, scale = Math.min(w, hgt) * 0.8;
+  ctx.fillStyle = "#1e1c18";
+  ctx.fillRect(0, 0, w, hgt);
+  const p = mesh.positions;
+  const proj: Array<[number, number, number]> = [];
+  for (let i = 0; i < p.length; i += 3) proj.push(rotatePoint(p[i], p[i + 1], p[i + 2], yaw, pitch));
+  const sx = (v: [number, number, number]) => w / 2 + v[0] * scale;
+  const sy = (v: [number, number, number]) => hgt / 2 - v[1] * scale;
+  if (mesh.points || mesh.indices.length === 0) {
+    ctx.fillStyle = "#d6ccba";
+    for (const v of proj) ctx.fillRect(sx(v), sy(v), 1.5, 1.5);
+    return;
+  }
+  const tris: Array<[number, number, number, number]> = [];
+  for (let i = 0; i + 2 < mesh.indices.length; i += 3) {
+    const a = mesh.indices[i], b = mesh.indices[i + 1], c = mesh.indices[i + 2];
+    tris.push([a, b, c, (proj[a][2] + proj[b][2] + proj[c][2]) / 3]);
+  }
+  tris.sort((m, n) => m[3] - n[3]);
+  for (const [a, b, c] of tris) {
+    const A = proj[a], B = proj[b], C = proj[c];
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+    const vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    const shade = 0.28 + 0.72 * Math.abs((nx * 0.35 + ny * 0.55 + nz * 0.76) / len);
+    ctx.fillStyle = `rgb(${Math.round(214 * shade)}, ${Math.round(204 * shade)}, ${Math.round(186 * shade)})`;
+    ctx.beginPath();
+    ctx.moveTo(sx(A), sy(A));
+    ctx.lineTo(sx(B), sy(B));
+    ctx.lineTo(sx(C), sy(C));
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function modelBody(item: Media, signal: AbortSignal): HTMLElement {
+  const canvas = h("canvas", { class: "asset-turntable", width: "960", height: "640", "aria-label": "Turntable: drag to turn" }) as HTMLCanvasElement;
+  const still = h("img", { class: "asset-preview", alt: item.name, src: thumbUrl(item.id, 768), draggable: "false" });
+  const box = h("div", { class: "asset-model" }, still);
+  let yaw = 0.62, pitch = 0.42, spinning = true, frame = 0;
+  void api<ViewerMesh>(`/media/${item.id}/mesh`).then((mesh) => {
+    if (signal.aborted) return;
+    box.replaceChildren(canvas);
+    const tick = () => {
+      if (signal.aborted) return;
+      if (spinning) yaw += 0.01;
+      drawMesh(canvas, mesh, yaw, pitch);
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    canvas.addEventListener("pointerdown", (event) => {
+      spinning = false;
+      const startX = event.clientX, startY = event.clientY, y0 = yaw, p0 = pitch;
+      canvas.setPointerCapture(event.pointerId);
+      const move = (ev: PointerEvent) => {
+        yaw = y0 + (ev.clientX - startX) / 150;
+        pitch = Math.max(-1.5, Math.min(1.5, p0 + (ev.clientY - startY) / 150));
+      };
+      canvas.addEventListener("pointermove", move, { signal });
+      canvas.addEventListener("pointerup", () => canvas.removeEventListener("pointermove", move), { once: true, signal });
+    }, { signal });
+    canvas.addEventListener("dblclick", () => { spinning = !spinning; }, { signal });
+  }).catch(() => undefined);
+  signal.addEventListener("abort", () => cancelAnimationFrame(frame));
+  return box;
+}
+
 export function registerAssetBodies(): void {
+  assetBody("model", modelBody);
   assetBody("document:pdf", pdfBody);
   assetBody("document", excerptBody);
   assetBody("resource:font", fontBody);
