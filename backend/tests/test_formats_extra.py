@@ -556,6 +556,70 @@ def test_pdf_images_are_rebuilt_from_their_pixels(tmp_path):
         assert image["/Filter"] == "/DCTDecode" and Image.open(io.BytesIO(image._data)).size == (16, 16)
 
 
+def raw_image(writer, page, data, size=4):
+    from pypdf.generic import DictionaryObject, NameObject, NumberObject
+
+    image = stream_of(writer, data, Type=NameObject("/XObject"), Subtype=NameObject("/Image"), Width=NumberObject(size),
+                      Height=NumberObject(size), ColorSpace=NameObject("/DeviceRGB"), BitsPerComponent=NumberObject(8))
+    page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): image})})
+    page[NameObject("/Contents")] = stream_of(writer, b"q 4 0 0 4 0 0 cm /Im0 Do Q")
+
+
+def test_pdf_raw_image_samples_are_checked_and_written_fresh(tmp_path):
+    from pypdf import PdfReader
+
+    from app.services import filestrip
+
+    pixels = bytes(range(48))
+    clean = filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p: raw_image(w, p, pixels)))
+    image = PdfReader(io.BytesIO(clean)).pages[0]["/Resources"]["/XObject"]["/Im0"].get_object()
+    assert image.get_data() == pixels and image["/Filter"] == "/FlateDecode"
+    hidden = located_tiff()
+    for data in (pixels + hidden, (hidden * 4)[:48], pixels[:47]):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p, d=data: raw_image(w, p, d)))
+
+
+def test_pdf_inline_images_and_unknown_streams_are_refused(tmp_path):
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject
+
+    from app.services import filestrip
+
+    def inline(writer, page):
+        page[NameObject("/Contents")] = stream_of(writer, b"q BI /W 1 /H 1 /CS /G /BPC 8 ID \x00 EI Q")
+
+    def sampled(writer, page):
+        function = stream_of(writer, b"{ pop 0 }", FunctionType=NumberObject(4), Domain=ArrayObject([NumberObject(0), NumberObject(1)]),
+                             Range=ArrayObject([NumberObject(0), NumberObject(1)]))
+        shading = DictionaryObject({NameObject("/ShadingType"): NumberObject(2), NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+                                    NameObject("/Coords"): ArrayObject([NumberObject(0)] * 4), NameObject("/Function"): function})
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Shading"): DictionaryObject({NameObject("/Sh0"): writer._add_object(shading)})})
+        page[NameObject("/Contents")] = stream_of(writer, b"/Sh0 sh")
+
+    for build in (inline, sampled):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", pdf_with(tmp_path, build))
+
+
+def test_pdf_dictionaries_keep_only_known_keys(tmp_path):
+    from pypdf import PdfReader
+    from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+
+    from app.services import filestrip
+
+    def font(writer, page):
+        cmap = stream_of(writer, b"begincmap endcmap")
+        face = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                                 NameObject("/BaseFont"): NameObject("/Helvetica"), NameObject("/ToUnicode"): cmap,
+                                 NameObject("/Note"): TextStringObject("taken at the harbour")})
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(face)})})
+        page[NameObject("/Contents")] = stream_of(writer, b"BT /F1 12 Tf 10 10 Td (Hi) Tj ET")
+
+    clean = filestrip.clean_member("a.pdf", pdf_with(tmp_path, font))
+    face = PdfReader(io.BytesIO(clean)).pages[0]["/Resources"]["/Font"]["/F1"].get_object()
+    assert set(face) == {"/Type", "/Subtype", "/BaseFont"} and b"harbour" not in clean
+
+
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
     from app.services import filestrip, gallerysvc
 
