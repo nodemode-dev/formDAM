@@ -24,6 +24,38 @@ def _shareable_ids(ids: List[int]) -> List[int]:
 
 
 
+def _timed_variants(row, strip: bool) -> List[List[str]]:
+    if row["kind"] != "audio":
+        tail = ["-map_metadata", "-1"] if strip else []
+        return [["-map", "0:v:0", "-map", "0:a?", "-dn", "-c", "copy", *tail]]
+    if not strip:
+        return [["-map", "0:a:0", "-map", "1:v?", "-dn", "-c", "copy"]]
+    from .packagesvc import audio_clean_streams
+
+    return [[*streams, "-dn", "-map_metadata", "-1"] for streams in audio_clean_streams(cover_input=1)]
+
+
+def _cut_timed(ff: str, row, src: str, tmp: str, strip: bool) -> bool:
+    head = [ff, "-y", "-v", "error"]
+    if row["trim_in"] is not None:
+        head += ["-ss", f"{float(row['trim_in']):.3f}"]
+    if row["trim_out"] is not None:
+        head += ["-to", f"{float(row['trim_out']):.3f}"]
+    head += ["-i", src]
+    if row["kind"] == "audio":
+        head += ["-i", src]
+    for variant in _timed_variants(row, strip):
+        done = subprocess.run([*head, *variant, tmp], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=600)
+        if done.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+            return True
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    return False
+
+
 def download_path(share, media_id: int) -> Optional[str]:
     from . import libraryfs
 
@@ -45,21 +77,7 @@ def download_path(share, media_id: int) -> Optional[str]:
             if not ff:
                 return None
             tmp = out + ".part" + os.path.splitext(out)[1]
-            args = [ff, "-y", "-v", "error"]
-            if row["trim_in"] is not None:
-                args += ["-ss", f"{float(row['trim_in']):.3f}"]
-            if row["trim_out"] is not None:
-                args += ["-to", f"{float(row['trim_out']):.3f}"]
-            streams = ["-map", "0:a:0", "-map", "0:v?"] if row["kind"] == "audio" else ["-map", "0:v:0", "-map", "0:a?"]
-            args += ["-i", src, *streams, "-dn", "-c", "copy"]
-            if not share["include_location"] or row["location_hidden"]:
-                args += ["-map_metadata", "-1"]
-            done = subprocess.run(args + [tmp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
-            if done.returncode != 0 or not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
+            if not _cut_timed(ff, row, src, tmp, not share["include_location"] or bool(row["location_hidden"])):
                 return None
             os.replace(tmp, out)
         return out

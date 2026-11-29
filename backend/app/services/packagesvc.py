@@ -135,9 +135,17 @@ def _strip_audio(src: str, dest: str) -> bool:
     ff = ffmpeg_path()
     if not ff:
         return False
-    done = subprocess.run([ff, "-y", "-v", "error", "-i", src, "-map", "0:a", "-map", "0:v?", "-dn", "-map_metadata", "-1",
-                           "-c", "copy", dest], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
-    return done.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0
+    for streams in audio_clean_streams():
+        done = subprocess.run([ff, "-y", "-v", "error", "-i", src, *streams, "-dn", "-map_metadata", "-1", dest],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+        if done.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0:
+            return True
+    return False
+
+
+def audio_clean_streams(cover_input: int = 0) -> List[List[str]]:
+    redrawn = ["-map", "0:a", "-map", f"{cover_input}:v?", "-c:a", "copy", "-c:v", "png", "-disposition:v", "attached_pic"]
+    return [redrawn, ["-map", "0:a", "-c", "copy"]]
 
 
 def strip_timed(row, src: str, dest: str) -> bool:

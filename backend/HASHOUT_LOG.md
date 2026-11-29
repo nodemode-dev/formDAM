@@ -19,9 +19,18 @@ The grid thumb is the embedded cover art when there is one, scaled to the bucket
 
 Trim and trim export take audio as they take video. Export with normalise=true re-encodes the trimmed range through loudnorm (I -16, TP -1.5, LRA 11) at the source sample rate, into the same format when the ffmpeg in use has the encoder, else into FLAC: the LGPL ffmpeg the app downloads has no MP3 or Vorbis encoder. It is refused for video, which keeps its stream copy.
 
-Sharing, packages and export strip all metadata from audio (ffmpeg -map_metadata -1, keeping the cover art stream) whenever location is left out or no metadata is asked for, as they do for video. The database's empty lat is not taken as proof that the file carries no place: a recorder can write one the engine never read. The reader also takes the location tags (location, location-eng, com.apple.quicktime.location.ISO6709 and the QuickTime xyz atom) into lat, lon and alt, so the catalog shows and hides an audio item's place like a video's.
+Sharing, packages and export strip all metadata from audio (ffmpeg -map_metadata -1) whenever location is left out or no metadata is asked for, as they do for video. The database's empty lat is not taken as proof that the file carries no place: a recorder can write one the engine never read. The reader also takes the location tags (location, location-eng, com.apple.quicktime.location.ISO6709 and the QuickTime xyz atom) into lat, lon and alt, so the catalog shows and hides an audio item's place like a video's.
 
 The listen copy and the waveform cache are plain files. When an item becomes protected (hidden, trashed or in a private album) the vault's settle step deletes both before anything else, with or without a vault set up; sealing and deleting scrub the listen folder with the other caches, and the start-up sweep of vaulted items covers it. A protected item's listen copy is streamed from ffmpeg and never written.
+
+### services/packagesvc.py, gallerysvc.py, waveform.py, routers/audio.py · the cover and late caches leak nothing
+- refers-to: packagesvc._strip_audio, audio_clean_streams; gallerysvc._timed_variants, _cut_timed, download_path; waveform.keep_if_plain, cached; thumbs.ensure_thumb (audio branch); routers/audio.media_listen; tests/test_audio_privacy.py
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+-map_metadata -1 with -c copy left the embedded cover picture byte for byte, and a JPEG cover keeps its own EXIF, GPS included. When location is left out the cover is now re-encoded to PNG (a decode and encode keeps no EXIF) with the attached_pic disposition; a container that cannot hold a PNG picture (WAV, some Ogg muxers) fails that run and the copy is made again with the sound only. For a trimmed share the picture comes from a second, unseeked input of the same file, since an input seek drops the single cover frame.
+
+An item could become hidden, trashed or private while its listen copy or waveform was being written, after the vault's settle step had already deleted the caches, so the new file outlived the protection. Every writer now re-reads the row after os.replace and deletes its file when the item is protected or vaulted. The flag is written before settle runs, so either settle sees the file or the writer sees the flag. A listen request that loses this race gets 409 and the window falls back as for any failed play. The audio thumb drawn from the waveform takes the same check.
 
 ### ../setup/build_windows_app.bat WINDOWED · the Windows engine is frozen with no console of its own
 - refers-to: setup/build_windows_app.bat WINDOWED, FORMDAM_ENGINE_WINDOWED; desktop_entry.py the stream guard at the top, _Tee, _open_log; src-tauri/src/main.rs backend_command, forward_lines, read_port; tests/test_entry_streams.py (three new tests)

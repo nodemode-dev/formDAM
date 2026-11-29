@@ -90,7 +90,10 @@ def ensure_thumb(media_id: int, rel_path: str, kind: str, requested: int) -> Opt
     if kind == "audio":
         frame = audio_still(src, size, media_id)
         if frame is not None:
-            return _save_webp(frame, out)
+            from .waveform import keep_if_plain
+
+            saved = _save_webp(frame, out)
+            return saved if saved and keep_if_plain(media_id, saved) else None
     ffmpeg = ffmpeg_path()
     if ffmpeg and kind != "audio":
         token = secrets.token_hex(4)

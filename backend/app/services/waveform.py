@@ -169,7 +169,22 @@ def cached(media_id: int, src: str, duration: Optional[float]) -> Optional[List[
     except OSError:
         if os.path.isfile(tmp):
             os.unlink(tmp)
+    keep_if_plain(media_id, path)
     return found
+
+
+def keep_if_plain(media_id: int, path: str) -> bool:
+    from .. import vaultcrypt
+    from ..db import q1
+
+    row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+    if row is not None and not vaultcrypt.protected(row) and not vaultcrypt.is_vaulted(media_id):
+        return True
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    return False
 
 
 def image(peaks: List[float], width: int) -> Image.Image:

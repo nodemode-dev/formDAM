@@ -115,6 +115,8 @@ def media_listen(media_id: int, request: Request):
             if done.returncode != 0 or not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
                 raise HTTPException(500, detail="ffmpeg could not decode this audio")
             os.replace(tmp, out)
+            if not waveform.keep_if_plain(media_id, out):
+                raise HTTPException(409, detail="This item was protected while it was prepared")
         except subprocess.TimeoutExpired as exc:
             raise HTTPException(504, detail="Decoding this audio took too long") from exc
         finally:
