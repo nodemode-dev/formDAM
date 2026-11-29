@@ -184,3 +184,28 @@ def test_huge_workbook_parts_preview_quickly(client, tmp_path):
     assert docres.shared_strings(shared.encode(), {3}) == ["string 0", "string 1", "string 2", "string 3"]
     bomb = b'<!DOCTYPE x [<!ENTITY a "aaaa">]><sst><si><t>&a;</t></si></sst>'
     assert docres.shared_strings(bomb) == []
+
+
+def test_xml_with_other_encodings_or_dtds_is_not_read(tmp_path):
+    from app.services import docres, imagex, safexml
+
+    entity = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE sst [<!ENTITY a "boom">]><sst><si><t>&a;</t></si></sst>'
+    for data in (entity.encode("utf-16"), entity.encode("utf-16-le"), entity.replace("UTF-16", "UTF-8").encode()):
+        assert docres.shared_strings(data) == []
+    latin = '<?xml version="1.0" encoding="ISO-8859-1"?><sst><si><t>x</t></si></sst>'.encode("latin-1")
+    assert docres.shared_strings(latin) == []
+    assert docres.shared_strings(b"\xef\xbb\xbf<sst><si><t>ok</t></si></sst>") == ["ok"]
+    svg = '<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/hosts">]><svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><text>&x;</text></svg>'
+    for data in (svg.encode("utf-16"), svg.encode()):
+        assert imagex.sanitise_svg(data) is None
+    try:
+        safexml.check('<?xml version="1.0" encoding="utf-16"?><a/>'.encode("utf-16"))
+        raise AssertionError("UTF-16 XML was read")
+    except safexml.UnsafeXml:
+        pass
+    path = tmp_path / "wide.xlsx"
+    ooxml(path, {"xl/workbook.xml": '<workbook><sheets><sheet name="A"/></sheets></workbook>',
+                 "xl/sharedStrings.xml": entity.encode("utf-16"),
+                 "xl/worksheets/sheet1.xml": '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'})
+    found = docres.xlsx(str(path), {"name": "wide.xlsx"})
+    assert "boom" not in (found.text or "")

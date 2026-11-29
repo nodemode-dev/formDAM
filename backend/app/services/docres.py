@@ -24,7 +24,6 @@ XML_CAP = 64 * 1024 * 1024
 TABLE_ROWS, TABLE_COLS = 18, 7
 PART_HEAD = 2 * 1024 * 1024
 CELL_SHOWN = 200
-DTD = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
 TAG = re.compile(r"<[^>]+>")
 W_TEXT = re.compile(r"<w:t(?:\s[^>]*)?>([^<]*)</w:t>")
 A_TEXT = re.compile(r"<a:t(?:\s[^>]*)?>([^<]*)</a:t>")
@@ -55,10 +54,16 @@ class _Zip:
         self.names = {info.filename: info for info in zipsafe.members(self.archive, self.budget)}
 
     def read(self, name: str) -> Optional[str]:
+        from . import safexml
+
         info = self.names.get(name)
         if info is None:
             return None
-        return zipsafe.read_member(self.archive, info, self.budget).decode("utf-8", "replace")
+        try:
+            body = safexml.check_prolog(zipsafe.read_member(self.archive, info, self.budget))
+        except safexml.UnsafeXml:
+            return ""
+        return body.decode("utf-8", "replace")
 
     def head(self, name: str, limit: int = PART_HEAD) -> bytes:
         info = self.names.get(name)
@@ -146,21 +151,16 @@ def _column(letters: str) -> int:
 
 
 def _local(tag: str) -> str:
-    return tag.rsplit("}", 1)[-1]
+    return tag.rsplit(":", 1)[-1].rsplit("}", 1)[-1]
 
 
 def _events(data: bytes):
-    import xml.etree.ElementTree as ET
+    from . import safexml
 
-    if DTD.search(data):
-        return
-    parser = ET.XMLPullParser(events=("start", "end"))
     try:
-        parser.feed(data)
-        yield from parser.read_events()
-        parser.close()
-    except ET.ParseError:
-        yield from parser.read_events()
+        yield from safexml.events(data)
+    except safexml.UnsafeXml:
+        return
 
 
 def sheet_cells(data: bytes) -> List[Tuple[int, int, str, str]]:
@@ -181,8 +181,6 @@ def sheet_cells(data: bytes) -> List[Tuple[int, int, str, str]]:
                 if row >= TABLE_ROWS:
                     break
                 cells.append((row, _column(match.group(1)), kind, value if value or kind != "inlineStr" else "".join(inline)))
-        elif event == "end" and name == "row":
-            elem.clear()
     return cells
 
 
@@ -198,7 +196,6 @@ def shared_strings(data: bytes, needed: Optional[set] = None) -> List[str]:
             parts.append(elem.text or "")
         elif event == "end" and name == "si":
             out.append("".join(parts)[:CELL_SHOWN * 5])
-            elem.clear()
             if top is not None and len(out) > top:
                 break
     return out

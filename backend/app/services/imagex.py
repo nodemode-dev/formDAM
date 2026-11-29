@@ -175,7 +175,6 @@ def svg_size(data: bytes) -> Optional[Tuple[int, int]]:
     return int(round(width)), int(round(height))
 
 
-SVG_DTD = re.compile(rb"<!\s*(DOCTYPE|ENTITY)", re.IGNORECASE)
 CSS_URL = re.compile(r"url\(\s*['\"]?\s*([^)'\"\s]*)", re.IGNORECASE)
 CSS_IMPORT = re.compile(r"@import", re.IGNORECASE)
 
@@ -220,11 +219,12 @@ def _drop_child(child) -> bool:
 def sanitise_svg(data: bytes) -> Optional[bytes]:
     import xml.etree.ElementTree as ET
 
-    if SVG_DTD.search(data):
-        return None
+    from . import safexml
+
     try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
+        body = safexml.check(data)
+        root = ET.fromstring(body)
+    except (safexml.UnsafeXml, ET.ParseError):
         return None
     if _local_name(root.tag) != "svg":
         return None
