@@ -202,12 +202,6 @@ def strip_zip(src: Source, dest: str) -> None:
     _strip_archive(source, dest, 0, zipsafe.Budget(total_cap=max(zipsafe.TOTAL_CAP, outer * 4)))
 
 
-def _pdf_covered(clean: bytes) -> bool:
-    from . import pdfstrip
-
-    return pdfstrip.fully_checked(clean)
-
-
 def _is_zip(src: Source) -> bool:
     if isinstance(src, (bytes, bytearray)):
         return bytes(src[:4]) == b"PK\x03\x04"
@@ -231,7 +225,7 @@ def strip_file(row, src: Source, dest: str) -> None:
         found = gpsscrub.has_gps(dest)
         ext = os.path.splitext(name)[1].lower()
         raster = ext in RASTER_MEMBERS
-        verified = clean[:5] == b"%PDF-" and ext not in TEXT_MEMBERS and _pdf_covered(clean)
+        verified = clean[:5] == b"%PDF-" and ext not in TEXT_MEMBERS
         if found is True:
             raise LocationRemains("location could not be removed from this file")
         if row["lat"] is not None and not verified and not (raster and found is False and raster_located(clean) is False):

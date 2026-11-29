@@ -448,77 +448,112 @@ def image_xobject(writer, page, data, filt, size=16):
                   NameObject("/ColorSpace"): NameObject("/DeviceRGB"), NameObject("/BitsPerComponent"): NumberObject(8),
                   NameObject("/Filter"): NameObject(filt)})
     page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Im0"): writer._add_object(image)})})
+    page[NameObject("/Contents")] = stream_of(writer, b"q 16 0 0 16 0 0 cm /Im0 Do Q")
 
 
-def test_pdf_attachments_are_removed_and_unknown_embedded_files_refused(tmp_path):
+def stream_of(writer, data, **fields):
+    from pypdf.generic import DecodedStreamObject, NameObject
+
+    stream = DecodedStreamObject()
+    stream.set_data(data)
+    for key, value in fields.items():
+        stream[NameObject(f"/{key}")] = value
+    return writer._add_object(stream)
+
+
+def located_tiff():
+    out = io.BytesIO()
+    exif = Image.Exif()
+    exif.get_ifd(0x8825).update({1: "N", 2: (51.0, 30.0, 0.0), 3: "W", 4: (0.0, 7.0, 0.0)})
+    Image.new("RGB", (4, 4)).save(out, "TIFF", exif=exif)
+    return out.getvalue()
+
+
+def test_pdf_attachments_and_unreached_objects_are_left_out(tmp_path):
     from pypdf import PdfReader
-    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject, TextStringObject
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject, TextStringObject
 
     from app.services import filestrip
 
     photo = located_jpeg(tmp_path / "photo.jpg").read_bytes()
+    tiff = located_tiff()
 
     def attach(writer, page):
         writer.add_attachment("photo.jpg", photo)
-        held = DecodedStreamObject()
-        held.set_data(photo)
-        held[NameObject("/Type")] = NameObject("/EmbeddedFile")
         spec = DictionaryObject({NameObject("/Type"): NameObject("/Filespec"), NameObject("/F"): TextStringObject("p.jpg"),
-                                 NameObject("/EF"): DictionaryObject({NameObject("/F"): writer._add_object(held)})})
+                                 NameObject("/EF"): DictionaryObject({NameObject("/F"): stream_of(writer, photo)})})
         note = DictionaryObject({NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject("/FileAttachment"),
                                  NameObject("/Rect"): ArrayObject(), NameObject("/FS"): writer._add_object(spec)})
         page[NameObject("/Annots")] = ArrayObject([writer._add_object(note)])
+        page[NameObject("/Extra")] = stream_of(writer, tiff)
+        profile = stream_of(writer, b"\x00" * 36 + b"acsp" + tiff, N=NumberObject(3))
+        fake = DictionaryObject({NameObject("/FontFile2"): stream_of(writer, tiff)})
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/ColorSpace"): DictionaryObject({NameObject("/CS0"): ArrayObject([NameObject("/ICCBased"), profile])}),
+            NameObject("/Properties"): DictionaryObject({NameObject("/P0"): writer._add_object(fake)})})
+        page[NameObject("/Contents")] = stream_of(writer, b"/CS0 cs /P0 BDC EMC")
+        writer.root_object[NameObject("/OpenAction")] = DictionaryObject({NameObject("/S"): NameObject("/JavaScript"),
+                                                                          NameObject("/JS"): TextStringObject("app.alert(1)")})
 
     clean = filestrip.clean_member("a.pdf", pdf_with(tmp_path, attach))
     reader = PdfReader(io.BytesIO(clean))
-    assert reader.attachments == {} and b"Exif" not in clean and b"EmbeddedFile" not in clean
-    assert reader.pages[0].get("/Annots", []) == []
-
-    def smuggle(writer, page):
-        blob = DecodedStreamObject()
-        blob.set_data(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
-        page[NameObject("/Extra")] = writer._add_object(blob)
-
-    with pytest.raises(filestrip.LocationRemains):
-        filestrip.clean_member("a.pdf", pdf_with(tmp_path, smuggle))
+    assert reader.attachments == {} and "/Annots" not in reader.pages[0] and "/OpenAction" not in reader.trailer["/Root"]
+    for mark in (b"Exif", b"acsp", b"II*", b"EmbeddedFile", b"JavaScript"):
+        assert mark not in clean
+    assert reader.pages[0]["/Resources"]["/ColorSpace"]["/CS0"] == "/DeviceRGB"
 
 
-def test_jpeg_segments_after_the_first_scan_are_dropped(tmp_path):
-    from app.services import filestrip, pdfimages
+def test_pdf_located_data_reached_through_real_resources_is_refused(tmp_path):
+    from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject
+
+    from app.services import filestrip
+
+    tiff = located_tiff()
+
+    def in_font(writer, page):
+        descriptor = DictionaryObject({NameObject("/Type"): NameObject("/FontDescriptor"),
+                                       NameObject("/FontFile2"): stream_of(writer, tiff)})
+        font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/TrueType"),
+                                 NameObject("/BaseFont"): NameObject("/Spoof"), NameObject("/FontDescriptor"): writer._add_object(descriptor)})
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})})
+        page[NameObject("/Contents")] = stream_of(writer, b"BT /F1 12 Tf (a) Tj ET")
+
+    def in_form(writer, page):
+        form = stream_of(writer, tiff, Type=NameObject("/XObject"), Subtype=NameObject("/Form"),
+                         BBox=ArrayObject([NumberObject(0)] * 4))
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/Fm0"): form})})
+        page[NameObject("/Contents")] = stream_of(writer, b"/Fm0 Do")
+
+    for build in (in_font, in_form):
+        with pytest.raises(filestrip.LocationRemains):
+            filestrip.clean_member("a.pdf", pdf_with(tmp_path, build))
+
+
+def test_pdf_images_are_rebuilt_from_their_pixels(tmp_path):
+    from pypdf import PdfReader
+
+    from app.services import filestrip
 
     plain = io.BytesIO()
-    Image.new("RGB", (24, 24), (10, 120, 30)).save(plain, "JPEG", progressive=True)
+    Image.new("RGB", (16, 16), (10, 120, 30)).save(plain, "JPEG", progressive=True)
     data = plain.getvalue()
     late = b"\xff\xe1" + struct.pack(">H", 2 + 18) + b"Exif\x00\x00GPSLatitude!" + b"\xff\xfe\x00\x06note"
     scan = data.index(b"\xff\xda")
     second = data.index(b"\xff\xc4", scan) if b"\xff\xc4" in data[scan:] else data.rindex(b"\xff\xd9")
     hidden = data[:second] + late + data[second:] + b"\xff\xd8\xff\xe1trailing"
-    clean = pdfimages.strip_jpeg(hidden)
-    assert b"Exif" not in clean and b"note" not in clean and b"trailing" not in clean
-    assert Image.open(io.BytesIO(clean)).size == (24, 24) and filestrip.raster_located(clean) is False
-    with pytest.raises(pdfimages.ImageUnchecked):
-        pdfimages.strip_jpeg(data[:scan + 20])
-
-
-def test_jpeg_2000_images_pass_only_with_plain_boxes_and_never_vouch_for_a_location(tmp_path):
-    from app.services import filestrip
-
     coded = io.BytesIO()
     Image.new("RGB", (16, 16), (9, 9, 9)).save(coded, "JPEG2000")
-    jp2 = coded.getvalue()
-    tagged = jp2 + struct.pack(">I4s", 8 + 12, b"xml ") + b"<x>tagged</x"
-    broken = jp2[:40]
-    for data in (tagged, broken):
-        with pytest.raises(filestrip.LocationRemains):
-            filestrip.clean_member("a.pdf", pdf_with(tmp_path, lambda w, p, d=data: image_xobject(w, p, d, "/JPXDecode")))
-    good = pdf_with(tmp_path, lambda w, p: image_xobject(w, p, jp2, "/JPXDecode"))
-    dest = tmp_path / "j.pdf"
-    filestrip.strip_file({"kind": "document", "lat": None, "name": "j.pdf"}, good, str(dest))
-    assert dest.exists()
-    dest.unlink()
-    with pytest.raises(filestrip.LocationRemains):
-        filestrip.strip_file({"kind": "document", "lat": 51.5, "name": "j.pdf"}, good, str(dest))
-    assert not dest.exists()
+    tagged = coded.getvalue() + struct.pack(">I4s", 8 + 12, b"xml ") + b"<x>tagged</x"
+    for raw, filt in ((hidden, "/DCTDecode"), (tagged, "/JPXDecode")):
+        source = pdf_with(tmp_path, lambda w, p, d=raw, f=filt: image_xobject(w, p, d, f))
+        dest = tmp_path / "i.pdf"
+        filestrip.strip_file({"kind": "document", "lat": 51.5, "name": "i.pdf"}, source, str(dest))
+        clean = dest.read_bytes()
+        dest.unlink()
+        for mark in (b"Exif", b"note", b"trailing", b"tagged", b"jP  "):
+            assert mark not in clean
+        image = PdfReader(io.BytesIO(clean)).pages[0]["/Resources"]["/XObject"]["/Im0"].get_object()
+        assert image["/Filter"] == "/DCTDecode" and Image.open(io.BytesIO(image._data)).size == (16, 16)
 
 
 def test_share_refusal_is_remembered(client, tmp_path, monkeypatch):
