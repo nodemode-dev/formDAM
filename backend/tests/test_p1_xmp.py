@@ -88,3 +88,59 @@ def test_sidecar_written_by_the_engine_restores_every_field_after_a_wipe(client,
     assert stored_fields(client, one_photo) == expected
     row = client.get(f"/api/media/{one_photo}").json()
     assert row["rating"] == 3 and row["label"] == "blue"
+
+
+FOREIGN_SIDECAR = """<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Other Toolkit 1.0">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+ xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmp:Rating="2" crs:Exposure2012="+0.75" crs:Temperature="5600">
+<crs:ToneCurvePV2012><rdf:Seq><rdf:li>0, 0</rdf:li><rdf:li>255, 255</rdf:li></rdf:Seq></crs:ToneCurvePV2012>
+<dc:subject><rdf:Bag><rdf:li>Beach</rdf:li></rdf:Bag></dc:subject>
+</rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>
+"""
+
+
+def disk_file(tmp_path, sidecar_text=None):
+    folder = tmp_path / "disk"
+    folder.mkdir()
+    photo = folder / "IMG_1.jpg"
+    pattern(64, 48).save(photo, "JPEG")
+    side = folder / "IMG_1.xmp"
+    if sidecar_text is not None:
+        side.write_text(sidecar_text, encoding="utf-8")
+    return photo, side
+
+
+def test_disk_rating_keeps_other_tools_settings_in_the_sidecar(client, tmp_path):
+    from app.services import xmpsvc
+
+    photo, side = disk_file(tmp_path, FOREIGN_SIDECAR)
+    res = client.post("/api/disk/meta", json={"paths": [str(photo)], "rating": 5, "label": "green", "keywords": ["Sunset"]},
+                      headers=HEADERS)
+    assert res.status_code == 200 and res.json()["written"] == 1
+    text = side.read_text(encoding="utf-8")
+    assert 'Exposure2012="+0.75"' in text and 'Temperature="5600"' in text
+    assert "ToneCurvePV2012" in text and "255, 255" in text
+    assert "Other Toolkit 1.0" in text
+    parsed = xmpsvc.parse_xmp(text)
+    assert parsed["rating"] == 5 and parsed["label"] == "Green"
+    assert sorted(parsed["keywords"]) == ["Beach", "Sunset"]
+
+
+def test_disk_rating_leaves_an_unreadable_sidecar_alone(client, tmp_path):
+    photo, side = disk_file(tmp_path, "<x:xmpmeta not closed")
+    res = client.post("/api/disk/meta", json={"paths": [str(photo)], "rating": 3}, headers=HEADERS)
+    assert res.status_code == 200 and res.json()["written"] == 0
+    assert side.read_text(encoding="utf-8") == "<x:xmpmeta not closed"
+
+
+def test_disk_rating_writes_a_new_sidecar_when_none_exists(client, tmp_path):
+    from app.services import xmpsvc
+
+    photo, side = disk_file(tmp_path)
+    res = client.post("/api/disk/meta", json={"paths": [str(photo)], "rating": 4}, headers=HEADERS)
+    assert res.status_code == 200 and res.json()["written"] == 1
+    assert xmpsvc.parse_xmp(side.read_text(encoding="utf-8"))["rating"] == 4

@@ -226,6 +226,71 @@ def parse_xmp(text: str) -> Dict[str, Any]:
     return out
 
 
+def owned_packet(text: str) -> bool:
+    return 'x:xmptk="FormDAM"' in text[:65536]
+
+
+def _read_packet(text: str):
+    import io
+
+    prefixes: Dict[str, str] = {}
+    try:
+        events = ET.iterparse(io.StringIO(text), events=("start-ns",))
+        for _event, (prefix, uri) in events:
+            prefixes.setdefault(prefix, uri)
+        root = events.root
+    except ET.ParseError:
+        return None
+    for prefix, uri in prefixes.items():
+        if prefix and prefix not in NS:
+            try:
+                ET.register_namespace(prefix, uri)
+            except ValueError:
+                pass
+    return root
+
+
+def _set_simple(desc, prefix: str, name: str, value: Optional[str]) -> None:
+    for child in [c for c in desc if c.tag == _q(prefix, name)]:
+        desc.remove(child)
+    if value is None:
+        desc.attrib.pop(_q(prefix, name), None)
+    else:
+        desc.set(_q(prefix, name), value)
+
+
+def _set_bag(desc, prefix: str, name: str, items: List[str]) -> None:
+    for child in [c for c in desc if c.tag == _q(prefix, name)]:
+        desc.remove(child)
+    desc.attrib.pop(_q(prefix, name), None)
+    el = ET.SubElement(desc, _q(prefix, name))
+    bag = ET.SubElement(el, _q("rdf", "Bag"))
+    for item in items:
+        ET.SubElement(bag, _q("rdf", "li")).text = item
+
+
+def merge_packet(text: str, rating: Optional[int] = None, label: Optional[str] = None,
+                 keywords: Optional[List[str]] = None) -> Optional[str]:
+    root = _read_packet(text)
+    if root is None:
+        return None
+    desc = next(root.iter(_q("rdf", "Description")), None)
+    if desc is None:
+        return None
+    if rating is not None:
+        _set_simple(desc, "xmp", "Rating", str(int(rating)))
+    if label is not None:
+        _set_simple(desc, "xmp", "Label", str(label).title() if label else None)
+    if keywords:
+        current = parse_xmp(text).get("keywords") or []
+        merged = sorted(set(current) | set(keywords))
+        _set_bag(desc, "dc", "subject", sorted({k.split("|")[-1] for k in merged}))
+        _set_bag(desc, "lr", "hierarchicalSubject", merged)
+    _set_simple(desc, "xmp", "MetadataDate", time.strftime("%Y-%m-%dT%H:%M:%S"))
+    body = ET.tostring(root, encoding="unicode")
+    return '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>\n' + body + '\n<?xpacket end="w"?>\n'
+
+
 def sidecar_for(path: str) -> str:
     return os.path.splitext(path)[0] + ".xmp"
 
@@ -326,7 +391,7 @@ def write_sidecar(media_id: int) -> Optional[str]:
                 head = fh.read(65536)
         except OSError:
             return None
-        if 'x:xmptk="FormDAM"' not in head:
+        if not owned_packet(head):
             return None
     tmp = side + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:

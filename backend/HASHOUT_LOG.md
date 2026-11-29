@@ -1,5 +1,11 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/routers/library.py disk_meta, app/services/xmpsvc.py merge_packet · a rating from the Disk browser keeps the rest of a sidecar written by another tool
+- refers-to: routers/library.py _disk_packet (new), disk_meta; services/xmpsvc.py owned_packet, merge_packet (new), write_sidecar; tests/test_p1_xmp.py (three new tests)
+- kind: fix
+- logged: after v1.32.4 · 2026-11-28
+
+Setting a rating, label or keyword on a file in the Disk browser rebuilt its sidecar from the few fields formDAM reads, so develop settings, history and anything else another tool kept there were lost. The Disk browser now treats a sidecar the way write_sidecar does: one that formDAM wrote (x:xmptk="FormDAM") is rebuilt as before; one from another tool is parsed as XML and only xmp:Rating, xmp:Label, xmp:MetadataDate, dc:subject and lr:hierarchicalSubject on its first rdf:Description are changed, every other attribute and element is kept, and its namespace prefixes are registered so they serialize under their own names. A sidecar that does not parse is left as it is and the file is not counted as written. A file with no sidecar gets a new formDAM packet as before.
 ### ../setup/build_windows_app.bat WINDOWED · the Windows engine is frozen with no console of its own
 - refers-to: setup/build_windows_app.bat WINDOWED, FORMDAM_ENGINE_WINDOWED; desktop_entry.py the stream guard at the top, _Tee, _open_log; src-tauri/src/main.rs backend_command, forward_lines, read_port; tests/test_entry_streams.py (three new tests)
 - kind: decision

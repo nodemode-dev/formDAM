@@ -281,6 +281,23 @@ def _sidecar_record(path: str) -> Dict[str, Any]:
         return {}
 
 
+def _disk_packet(path: str, rec: Dict[str, Any], body: DiskMetaIn) -> Optional[tuple]:
+    from ..services import xmpsvc
+
+    side = xmpsvc.find_sidecar(path)
+    if side is None:
+        return xmpsvc.sidecar_for(path), xmpsvc.build_xmp(rec)
+    try:
+        with open(side, "r", encoding="utf-8", errors="replace") as fh:
+            current = fh.read()
+    except OSError:
+        return None
+    if xmpsvc.owned_packet(current):
+        return side, xmpsvc.build_xmp(rec)
+    merged = xmpsvc.merge_packet(current, rating=body.rating, label=body.label, keywords=body.keywords)
+    return (side, merged) if merged is not None else None
+
+
 @router.post("/disk/meta")
 def disk_meta(body: DiskMetaIn):
     from ..services import xmpsvc
@@ -296,10 +313,13 @@ def disk_meta(body: DiskMetaIn):
             rec["label"] = body.label
         if body.keywords:
             rec["keywords"] = sorted(set(rec.get("keywords") or []) | set(body.keywords))
-        side = xmpsvc.find_sidecar(path) or xmpsvc.sidecar_for(path)
+        packet = _disk_packet(path, rec, body)
+        if packet is None:
+            continue
+        side, text = packet
         tmp = side + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(xmpsvc.build_xmp(rec))
+            fh.write(text)
         os.replace(tmp, side)
         hit = q1("SELECT id FROM media WHERE rel_path=?", (path,))
         if hit:
