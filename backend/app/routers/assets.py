@@ -3,6 +3,7 @@ import secrets
 import subprocess
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from ..config import cache_dir
 from ..db import q1
@@ -10,7 +11,7 @@ from ..dedup.visual import ffmpeg_path
 from ..services import assetstore, assetwork, classify, formapps, libraryfs
 from .files import _path
 from .guard import ensure_visible
-from .revalidate import must_not_store, revalidated_file
+from .revalidate import NO_STORE, REVALIDATE, must_not_store, revalidated_file
 
 router = APIRouter()
 
@@ -93,3 +94,51 @@ def media_play(media_id: int, request: Request):
         finally:
             assetstore.discard(tmp)
     return revalidated_file(request, out, "video/webm")
+
+
+def _resource_row(media_id: int, request: Request, subkind: str):
+    row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+    ensure_visible(row, request)
+    if row["kind"] != "resource" or row["subkind"] != subkind:
+        raise HTTPException(415, detail=f"This item is not a {subkind} resource")
+    return row
+
+
+def _original_bytes(row) -> bytes:
+    from .. import vaultcrypt
+
+    sealed = vaultcrypt.opener(row)
+    if sealed is not None:
+        return sealed.read_all()
+    path = libraryfs.abs_path(row["rel_path"])
+    data = assetstore.read_capped(path)
+    if data is None:
+        raise HTTPException(404, detail="Original file missing on disk or too large to read here")
+    return data
+
+
+def _json_response(body, guarded: bool) -> JSONResponse:
+    return JSONResponse(body, headers={"Cache-Control": NO_STORE if guarded else REVALIDATE})
+
+
+@router.get("/media/{media_id}/lottie")
+def media_lottie(media_id: int, request: Request):
+    from ..services import lottieres
+
+    row = _resource_row(media_id, request, "lottie")
+    data, _ = lottieres.load_bytes(_original_bytes(row))
+    if data is None:
+        raise HTTPException(422, detail="No Lottie animation in this file")
+    return _json_response(lottieres.sanitise(data), must_not_store(row))
+
+
+@router.get("/media/{media_id}/cues")
+def media_cues(media_id: int, request: Request):
+    from ..services import captionres
+
+    row = _resource_row(media_id, request, "caption")
+    guarded = must_not_store(row)
+    cues = None if guarded else assetstore.load_json(media_id, "cues")
+    if cues is None:
+        cues, _ = captionres.parse(_original_bytes(row)[: captionres.MAX_BYTES].decode("utf-8", "replace"))
+    return _json_response({"cues": cues}, guarded)

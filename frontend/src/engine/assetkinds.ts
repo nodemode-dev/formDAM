@@ -97,9 +97,85 @@ export function sequenceFacts(facts: AssetFacts): FactRow[] {
   ];
 }
 
+export function clockLabel(seconds: number | null): string {
+  if (seconds === null || seconds < 0) return "";
+  const whole = Math.floor(seconds);
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor((whole % 3600) / 60);
+  const s = whole % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function list(facts: AssetFacts, key: string): string {
+  const value = facts[key];
+  return Array.isArray(value) ? value.filter((v) => typeof v === "string").join(", ") : "";
+}
+
+export function fontFacts(facts: AssetFacts): FactRow[] {
+  const glyphs = num(facts, "glyphs");
+  return [
+    ["Family", str(facts, "family")], ["Style", str(facts, "style")], ["Format", str(facts, "format")],
+    ["Outlines", str(facts, "outlines")], ["Glyphs", glyphs !== null ? String(glyphs) : ""],
+    ["Variable axes", list(facts, "axes")], ["Version", str(facts, "version")], ["Designer", str(facts, "designer")],
+    ["Licence", str(facts, "licence")],
+  ];
+}
+
+export function lutFacts(facts: AssetFacts): FactRow[] {
+  const size = num(facts, "size");
+  return [
+    ["Title", str(facts, "title")], ["Format", str(facts, "format")],
+    ["Grid", size !== null ? (facts.type === "3D" ? `${size} x ${size} x ${size}` : `${size} entries (1D)`) : ""],
+  ];
+}
+
+export function captionFacts(facts: AssetFacts): FactRow[] {
+  const cues = num(facts, "cues");
+  const words = num(facts, "words");
+  return [
+    ["Format", str(facts, "format")], ["Cues", cues !== null ? String(cues) : ""], ["Runs", clockLabel(num(facts, "duration"))],
+    ["Language", str(facts, "language")], ["Words", words !== null ? String(words) : ""],
+  ];
+}
+
+export function paletteFacts(facts: AssetFacts): FactRow[] {
+  const colours = num(facts, "colours");
+  const groups = num(facts, "groups");
+  return [
+    ["Format", str(facts, "format")], ["Colours", colours !== null ? String(colours) : ""],
+    ["Groups", groups ? String(groups) : ""], ["Colour models", list(facts, "models")],
+  ];
+}
+
+export function lottieFacts(facts: AssetFacts): FactRow[] {
+  const w = num(facts, "width");
+  const h = num(facts, "height");
+  const frames = num(facts, "frames");
+  const rate = num(facts, "rate");
+  return [
+    ["Name", str(facts, "name")], ["Container", str(facts, "container")], ["Canvas", w && h ? `${w} x ${h}` : ""],
+    ["Frames", frames !== null && rate ? `${frames} at ${rate} fps (${clockLabel(num(facts, "duration"))})` : ""],
+    ["Layers", num(facts, "layers") !== null ? String(num(facts, "layers")) : ""], ["Version", str(facts, "version")],
+  ];
+}
+
+export interface Swatch { name: string; hex: string; model: string }
+
+export function swatchesOf(facts: AssetFacts): Swatch[] {
+  const raw = facts.swatches;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((s): s is Swatch => !!s && typeof s === "object" && typeof (s as Swatch).hex === "string"
+    && /^#[0-9a-f]{6}$/i.test((s as Swatch).hex));
+}
+
 const FACTS: Readonly<Record<string, (facts: AssetFacts) => FactRow[]>> = {
   project: projectFacts,
   sequence: sequenceFacts,
+  "resource:font": fontFacts,
+  "resource:lut": lutFacts,
+  "resource:caption": captionFacts,
+  "resource:palette": paletteFacts,
+  "resource:lottie": lottieFacts,
 };
 
 export function assetFacts(item: Pick<Media, "kind" | "subkind" | "asset" | "pages">): FactRow[] {

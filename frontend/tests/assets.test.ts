@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetFacts, countLine, isFileKind, kindIcon, kindLabel, openLabel } from "../src/engine/assetkinds";
+import { assetFacts, clockLabel, countLine, isFileKind, kindIcon, kindLabel, openLabel, swatchesOf } from "../src/engine/assetkinds";
 
 describe("Form project files", () => {
   it("names the app to open in, only for projects", () => {
@@ -25,5 +25,24 @@ describe("Form project files", () => {
     expect(isFileKind("image")).toBe(false);
     expect(kindIcon("project")).toBe("project");
     expect(kindLabel("project")).toBe("Form project");
+  });
+});
+
+describe("design resources and sequences", () => {
+  it("shows the facts each resource carries", () => {
+    const font = assetFacts({ kind: "resource", subkind: "font", pages: null, asset: { family: "Test Sans", style: "Bold", glyphs: 4, axes: ["wght"] } });
+    expect(font).toEqual([["Family", "Test Sans"], ["Style", "Bold"], ["Glyphs", "4"], ["Variable axes", "wght"]]);
+    const lut = assetFacts({ kind: "resource", subkind: "lut", pages: null, asset: { type: "3D", size: 33, format: "Cube" } });
+    expect(lut).toContainEqual(["Grid", "33 x 33 x 33"]);
+    const cap = assetFacts({ kind: "resource", subkind: "caption", pages: 2, asset: { cues: 2, duration: 3725, format: "SubRip" } });
+    expect(cap).toContainEqual(["Runs", "1:02:05"]);
+    const seq = assetFacts({ kind: "sequence", subkind: "exr", pages: 4, asset: { first: 1, last: 4, frames: 4, rate: 24, rate_from: "default" } });
+    expect(seq).toContainEqual(["Frame rate", "24 fps (assumed; the frames name none)"]);
+  });
+
+  it("keeps only well-formed swatches", () => {
+    expect(swatchesOf({ swatches: [{ name: "Red", hex: "#ff0000", model: "RGB" }, { name: "Bad", hex: "red", model: "RGB" }, 3] }))
+      .toEqual([{ name: "Red", hex: "#ff0000", model: "RGB" }]);
+    expect(clockLabel(65)).toBe("1:05");
   });
 });

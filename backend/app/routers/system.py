@@ -107,6 +107,7 @@ def summary():
         "audio": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='audio'"),
         "projects": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='project'"),
         "sequences": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='sequence'"),
+        "resources": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='resource'"),
         "screenshots": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND is_screenshot=1"),
         "screenrecs": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND is_screen_rec=1"),
         "favorites": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND favorite=1"),

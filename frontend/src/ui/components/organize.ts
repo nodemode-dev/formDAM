@@ -339,7 +339,8 @@ const RULE_FIELDS: Array<[string, string]> = [
   ["app", "Form app"], ["format", "File format"], ["pages", "Pages or frames"],
 ];
 const FLAG_VALUES: Array<[string, string]> = [
-  ["favorite", "Favorite"], ["photo", "Photo"], ["video", "Video"], ["audio", "Audio"], ["project", "Form project"], ["sequence", "Image sequence"], ["camera_raw_video", "Camera raw video"], ["raw", "RAW"], ["live", "Live Photo"],
+  ["favorite", "Favorite"], ["photo", "Photo"], ["video", "Video"], ["audio", "Audio"], ["project", "Form project"], ["sequence", "Image sequence"], ["camera_raw_video", "Camera raw video"], ["resource", "Design resource"], ["font", "Font"], ["lut", "Colour LUT"],
+  ["caption", "Captions"], ["palette", "Palette"], ["lottie", "Lottie animation"], ["raw", "RAW"], ["live", "Live Photo"],
   ["panorama", "Panorama"], ["selfie", "Selfie"], ["portrait", "Portrait"], ["slomo", "Slo-mo"], ["burst", "Burst"],
   ["screenshot", "Screenshot"], ["screen_recording", "Screen Recording"], ["edited", "Edited"], ["rejected", "Rejected"],
   ["located", "Has location"], ["not_located", "No location"], ["not_in_album", "Not in an album"],

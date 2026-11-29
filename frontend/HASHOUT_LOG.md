@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/assetbodies.ts · resource bodies in the viewer
+- refers-to: assetbodies.ts (new) fontBody, paletteBody, captionBody, lottieBody, registerAssetBodies; assetkinds.ts fontFacts, lutFacts, captionFacts, paletteFacts, lottieFacts, sequenceFacts, clockLabel, swatchesOf; main.ts registerAssetBodies; library.ts, sidebar.ts, store.ts, organize.ts, pages.ts Design Resources; viewer.ts playable-copy fallback for video; package.json lottie-web 5.12.2; styles/assets.css
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+A font opens as a live specimen at 48, 32, 20 and 14 px with an editable line; a palette as a grid of named swatches; captions as the cue list with times; a Lottie animation plays in an SVG renderer. lottie-web is imported only when an animation is opened, from its light build, which has no expression evaluator. A video the window cannot play switches once to the engine's /play copy.
+
 ### engine/assetkinds.ts, ui/components/assetview.ts · file kinds in the window, Form projects first
 - refers-to: assetkinds.ts (new) FILE_KINDS, isFileKind, kindIcon, kindLabel, countLine, appName, openLabel, projectFacts, assetFacts; assetview.ts (new) createAssetView, assetBody; viewer.ts showAsset; types.ts MediaKind, AssetFacts, the asset fields, summary and filter names; grid.ts kind marks; infopanel.ts asset facts; sidebar.ts Form Projects; library.ts, store.ts, organize.ts (rules app, format, pages), pages.ts; importer.ts drop filter; icons-extra.ts project, cube, swatch, frames, launch; styles/assets.css; tests/assets.test.ts
 - kind: feat

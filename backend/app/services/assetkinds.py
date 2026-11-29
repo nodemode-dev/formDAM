@@ -38,7 +38,12 @@ def _load() -> None:
     if _loaded["done"]:
         return
     _loaded["done"] = True
-    from . import projectfile, sequences
+    from . import captionres, fontres, lottieres, lutres, paletteres, projectfile, sequences
 
     register("project", projectfile.extract)
     register("sequence", sequences.extract)
+    register("resource:font", fontres.extract)
+    register("resource:lut", lutres.extract)
+    register("resource:caption", captionres.extract)
+    register("resource:palette", paletteres.extract)
+    register("resource:lottie", lottieres.extract)

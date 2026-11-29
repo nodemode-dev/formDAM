@@ -72,7 +72,7 @@ interface MediaType {
 }
 
 const TYPE_ICONS: Record<string, IconName> = {
-  video: "video", audio: "audio", project: "project", sequence: "frames", camera_raw_video: "video", live: "play", selfie: "person", portrait: "camera", panorama: "fit", slomo: "clock",
+  video: "video", audio: "audio", project: "project", sequence: "frames", camera_raw_video: "video", font: "swatch", lut: "swatch", caption: "swatch", palette: "swatch", lottie: "swatch", live: "play", selfie: "person", portrait: "camera", panorama: "fit", slomo: "clock",
   burst: "stack", raw: "file", screenshot: "screenshot", screen_recording: "stage",
   timelapse: "clock", cinematic: "video", spatial: "cube", long_exposure: "wave", animated: "play",
 };

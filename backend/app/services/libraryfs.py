@@ -30,7 +30,7 @@ def gather_items(root: str) -> List[Any]:
     found: List[Any] = []
     if os.path.isfile(root):
         kind, _ = classify.media_kind(os.path.basename(root))
-        return [root] if kind else []
+        return [root] if kind or _lottie_json(root) else []
     for base, dirs, names in os.walk(root):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
         visible = sorted(name for name in names if not name.startswith("."))
@@ -38,9 +38,17 @@ def gather_items(root: str) -> List[Any]:
         found.extend(groups)
         for name in singles:
             kind, _ = classify.media_kind(name)
-            if kind:
+            if kind or _lottie_json(os.path.join(base, name)):
                 found.append(os.path.join(base, name))
     return found
+
+
+def _lottie_json(path: str) -> bool:
+    if not path.lower().endswith(".json"):
+        return False
+    from . import lottieres
+
+    return lottieres.sniff(path)
 
 
 def gather_media(root: str) -> List[str]:
@@ -71,6 +79,8 @@ def _dest_for(created_ts: float, name: str) -> str:
 def import_one(path: str, move: bool = False, reference: bool = False,
                as_kind: Optional[Tuple[str, str, str]] = None) -> Dict[str, Any]:
     name = os.path.basename(path)
+    if as_kind is None and _lottie_json(path):
+        as_kind = classify.LOTTIE_JSON
     kind, mime = (as_kind[0], as_kind[1]) if as_kind else classify.media_kind(name)
     if not kind:
         return {"status": "skipped-kind"}

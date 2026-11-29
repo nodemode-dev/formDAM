@@ -22,6 +22,12 @@ VIDEO_EXTS = {
     "ogv": "video/ogg", "r3d": "video/x-red-r3d", "braw": "video/x-blackmagic-raw",
 }
 CAMERA_RAW_VIDEO = {"r3d", "braw"}
+RESOURCE_EXTS = {
+    "otf": ("font", "font/otf"), "ttf": ("font", "font/ttf"), "woff": ("font", "font/woff"), "woff2": ("font", "font/woff2"),
+    "cube": ("lut", "text/plain"), "3dl": ("lut", "text/plain"), "srt": ("caption", "application/x-subrip"),
+    "vtt": ("caption", "text/vtt"), "ase": ("palette", "application/octet-stream"), "lottie": ("lottie", "application/zip"),
+}
+LOTTIE_JSON = ("resource", "application/json", "lottie")
 SEQUENCE_EXTS = {"exr", "dpx", "png", "tif", "tiff"}
 AUDIO_EXTS = {
     "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav", "aiff": "audio/aiff",
@@ -59,6 +65,11 @@ def media_kind(name: str):
 
 def file_kind(name: str):
     from . import formapps
+
+    ext = ext_of(name)
+    if ext in RESOURCE_EXTS:
+        subkind, mime = RESOURCE_EXTS[ext]
+        return "resource", mime, subkind
 
     app = formapps.app_for_name(name)
     if app is not None:
