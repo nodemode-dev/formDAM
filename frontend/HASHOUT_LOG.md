@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/notices.ts · Third-party notices in Settings
+- refers-to: notices.ts (new) thirdPartyNotices; settings.ts App pane, Licences and notices; styles/app.css .settings-notices-text
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+Settings > App > About formDAM > Licences and notices now holds a second disclosure, Third-party notices, which shows THIRD-PARTY-NOTICES.txt as the engine serves it (/api/notices). The text is fetched the first time the section opens, not with Settings, because it is about 1.4 MB. The box has a fixed 320 px height from the start and scrolls inside itself, so the arrival of the text moves nothing (zero layout shift); a failed fetch says so in the same box and is retried on the next opening. Colours and borders use the glass and text tokens.
+
 ### engine/theme.ts + ui/components/settings.ts · AMOLED Black, one more appearance setting
 - refers-to: theme.ts ThemePrefs.amoled, loadTheme, applyTheme (data-oled, tint, rgb), mirrorOled, OLED_MIRROR; settings.ts oledCheck, reset handler
 - kind: feat
