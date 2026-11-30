@@ -66,6 +66,7 @@ pyinstaller --clean --noconfirm --onedir %WINDOWED% --name formdam-backend ^
   --add-data "models;models" ^
   --add-data "app\data;app\data" ^
   --add-data "..\frontend\package.json;." ^
+  --add-data "..\THIRD-PARTY-NOTICES.txt;." ^
   desktop_entry.py || exit /b 1
 dist\formdam-backend\formdam-backend.exe --selfcheck || exit /b 1
 call deactivate

@@ -2,6 +2,7 @@ import { api, apiUpload } from "../../engine/api.js";
 import { countFmt, formatDuration } from "../../engine/format.js";
 import { invalidateMedia, pollJob, refreshSummary } from "../../engine/store.js";
 import { h } from "../dom.js";
+import { kindIcon } from "../../engine/assetkinds.js";
 import { openModal } from "../modal.js";
 import { iconEl } from "../icons.js";
 import { toast } from "../toast.js";
@@ -117,21 +118,23 @@ export function mountImportPage(host: HTMLElement): () => void {
 
   const dropZone = h("div", { class: "drop-zone" },
     iconEl("upload"),
-    h("div", { class: "drop-title" }, "Drop photos & videos here"),
-    h("div", { class: "drop-sub" }, "Single files or a whole selection; every image & video type. Imports run through the same pipeline: sha-deduped, HEIC decoded, posters generated."));
+    h("div", { class: "drop-title" }, "Drop photos, videos & files here"),
+    h("div", { class: "drop-sub" }, "Single files or a whole selection: every image, video and audio type, Form projects, documents, 3D models and design resources. Imports run through the same pipeline: sha-deduped, HEIC decoded, previews made in the background."));
 
   const MEDIA_DROP = new Set([
     "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp",
     "dng", "mov", "mp4", "m4v", "webm", "mkv", "3gp", "avi", "avif", "mts",
     "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2", "rwl", "pef",
     "srw", "x3f", "3fr", "iiq", "erf", "kdc", "dcr", "mos", "mrw",
+    "mp3", "m4a", "aac", "wav", "aiff", "aif", "flac", "ogg", "oga", "opus", "caf", "wma",
   ]);
 
   function mediaFiles(list: FileList | null): globalThis.File[] {
     if (!list) return [];
     return [...list].filter((file) => {
+      if (file.name.startsWith(".") || file.name.startsWith("~$") || file.name.toLowerCase() === "desktop.ini") return false;
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-      return file.type.startsWith("image/") || file.type.startsWith("video/") || MEDIA_DROP.has(ext);
+      return file.type.startsWith("image/") || file.type.startsWith("video/") || file.type.startsWith("audio/") || MEDIA_DROP.has(ext) || (ext !== "" && ext !== file.name.toLowerCase());
     });
   }
 
@@ -287,9 +290,9 @@ export function mountImportPage(host: HTMLElement): () => void {
     browseGrid.replaceChildren(...browseFiles.map((file) => {
       const tile = h("button", { class: "ptile", type: "button", "data-key": String(file.key), title: file.name },
         h("img", { alt: file.name, draggable: "false" }),
-        h("span", { class: "ptile-ph" }, iconEl(file.kind === "video" ? "video" : "image")),
+        h("span", { class: "ptile-ph" }, iconEl(file.kind === "video" ? "video" : file.kind === "audio" ? "audio" : kindIcon(file.kind) ?? "image")),
         h("span", { class: "sel-dot" }, iconEl("check"))) as HTMLButtonElement;
-      if (file.kind === "video" && file.duration) tile.append(h("span", { class: "ptile-dur" }, formatDuration(file.duration)));
+      if ((file.kind === "video" || file.kind === "audio") && file.duration) tile.append(h("span", { class: "ptile-dur" }, formatDuration(file.duration)));
       tile.addEventListener("click", () => {
         if (phoneImporting) return;
         if (selectedKeys.has(file.key)) {

@@ -189,7 +189,7 @@ export function clearSelection(): void {
 }
 
 export type SortOrder =
-  | "newest" | "oldest" | "added" | "added_oldest" | "name" | "name_desc" | "size" | "size_small" | "rating" | "edited" | "viewed";
+  | "newest" | "oldest" | "added" | "added_oldest" | "name" | "name_desc" | "size" | "size_small" | "rating" | "edited" | "viewed" | "duration" | "duration_short";
 
 export interface QueryRule {
   field: string;
@@ -213,6 +213,12 @@ const LEGACY_SPECS: Record<string, QuerySpec> = {
   favorites: { rules: [{ field: "flag", value: "favorite" }] },
   photos: { rules: [{ field: "flag", value: "photo" }] },
   videos: { rules: [{ field: "flag", value: "video" }] },
+  audio: { rules: [{ field: "flag", value: "audio" }] },
+  projects: { rules: [{ field: "flag", value: "project" }] },
+  sequences: { rules: [{ field: "flag", value: "sequence" }] },
+  resources: { rules: [{ field: "flag", value: "resource" }] },
+  documents: { rules: [{ field: "flag", value: "document" }] },
+  models: { rules: [{ field: "flag", value: "model" }] },
   screenshots: { rules: [{ field: "flag", value: "screenshot" }] },
   screenrecs: { rules: [{ field: "flag", value: "screen_recording" }] },
   not_in_album: { rules: [{ field: "flag", value: "not_in_album" }] },

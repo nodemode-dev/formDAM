@@ -5,6 +5,7 @@ import { mountPlacesPage, mountTripsPage, registerPlaces } from "./ui/components
 import { mountPetsPage, mountSubjectsPage, registerDiscover } from "./ui/components/discover.js";
 import { registerFind } from "./ui/components/find.js";
 import { registerEditor } from "./ui/components/editor.js";
+import { registerAssetBodies } from "./ui/components/assetbodies.js";
 import { registerOutputs } from "./ui/components/outputs.js";
 import { mountMemoriesPage, mountMemoryPage, registerCurate } from "./ui/components/curate.js";
 import { mountSharedPage, registerSharing } from "./ui/components/sharing.js";
@@ -129,6 +130,7 @@ registerPlaces();
 registerDiscover();
 registerFind();
 registerEditor();
+registerAssetBodies();
 registerOutputs();
 registerCurate();
 registerSharing();

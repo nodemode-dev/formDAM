@@ -1,6 +1,6 @@
 # formDAM license ledger
 
-formDAM itself is Apache-2.0, copyright 2026 NodeAgentc, Inc. (see LICENSE and NOTICE.md; MIT until v1.27.5). Every dependency & binary that enters the tree is classified here before use, per dev-rules licensing policy. Runtime web deps are also tabled in README.md.
+formDAM itself is Apache-2.0, copyright 2026 NodeAgentc, Inc. (see LICENSE and NOTICE.md; MIT until v1.27.5). Every dependency & binary that enters the tree is classified here before use, per dev-rules licensing policy. The full licence texts of everything shipped are in THIRD-PARTY-NOTICES.txt, written and checked by `setup/notices.py`.
 
 ## Adobe DNG patent licence
 
@@ -45,6 +45,11 @@ Adobe, Bridge, Lightroom and Photoshop are either registered trademarks or trade
 | pyobjc-core, pyobjc-framework-Cocoa, pyobjc-framework-ImageCaptureCore, pyobjc-framework-Quartz | MIT | Python bridge to Apple's ImageCaptureCore (the Photos.app device-import framework) for iPhone/iPad import + ImageIO thumbnail encode for the device browse grid; macOS only |
 | YuNet model | MIT | bundled via --add-data |
 | SFace model | Apache-2.0 | bundled via --add-data |
+| resvg_py 0.5.0 | MIT (binding); resvg and its crates MIT OR Apache-2.0, with Zlib, BSD-2-Clause, BSD-3-Clause, Unlicense OR MIT, Apache-2.0 WITH LLVM-exception and Unicode-3.0 parts, read from the wheel's CycloneDX SBOM 2026-11-29 | SVG and SVGZ thumbnails and renders (services/imagex.py). One compiled library in the wheel, no system dependency; references resolve inside an empty folder |
+| fonttools 4.69.1 | MIT | font names, glyph counts, outlines and variable axes for the font resource facts (services/fontres.py), and WOFF and WOFF2 unpacking before a font is checked for location (services/filestrip.py) |
+| brotli 1.2.1 | MIT | WOFF2 decompression under fontTools |
+| pypdfium2 5.15.2 | Apache-2.0 OR BSD-3-Clause (bindings); the bundled PDFium build BSD-3-Clause with its third-party parts (FreeType, libjpeg-turbo, OpenJPEG, Little CMS, zlib, ICU, Abseil and the like) under permissive licences listed in the wheel's LICENSES folder | PDF page count, text for search, first-page thumbnail and page images (services/docres.py). One shared library in the wheel, used under a process-wide lock because PDFium is not thread-safe |
+| pypdf 7.2.0 | BSD-3-Clause | pure Python, no compiled parts. Builds the location-free copy of a PDF that leaves the library without its location (services/pdfstrip.py, services/pdfcopy.py): a new document holding only the pages, their contents and the resources they use, images rebuilt from their pixels, and the written copy read back and checked before it is used |
 | pyzipper 0.4.0 | MIT | AES-256 (WinZip AE-2) zip writing and reading for encrypted share packages, services/packagesvc.py |
 | pycryptodomex (pyzipper dependency) | BSD-2-Clause and public domain | AES and HMAC under pyzipper |
 | LaMa inpainting (opencv/inpainting_lama, inpainting_lama_2025jan.onnx, revision aee6d22) | Apache-2.0 | Clean Up object removal in services/cleanup.py; fetched by the installers & build script, sha256-pinned, into backend/models; bundled via --add-data like the other models. Without it Clean Up falls back to OpenCV Telea |
@@ -53,6 +58,8 @@ Adobe, Bridge, Lightroom and Photoshop are either registered trademarks or trade
 | BioCLIP species text embeddings (imageomics/bioclip-demo space revision eeb91af, txt_emb_species.npy and .json, 384,490 taxa) | MIT | sha256-pinned download, converted at install to int8 (bioclip_species_int8.npy, about 197 MB) by services/species.py prepare; the fp32 source is deleted |
 | Wikidata landmarks, artworks and dishes (backend/app/data/lookup_world.json.gz, built by setup/gen_lookup_data.py via the QLever Wikidata endpoint) | CC0-1.0 | Look Up names, coordinates and artist credits; no attribution required |
 | YOLOX-s (opencv/object_detection_yolox, object_detection_yolox_2022nov.onnx, revision 78c368f) | Apache-2.0 | Clean Up distraction suggestions (COCO classes) in services/cleanmodels.py; sha256-pinned like LaMa |
+| Form app extensions and identifiers (backend/app/data/form_apps.json) | written for formDAM (Apache-2.0, as the repository) | app ids, names, bundle identifiers and project file extensions, which are facts about the family's apps; no code or text is copied from the FormPortal catalogue it agrees with. App icons are not copied: the engine draws a monogram tile instead |
+| lottie-web 5.12.2 (build/player/lottie_light) | MIT | plays Lottie animations in the viewer, loaded only when one is opened; the light build has no expression support, so animation files cannot run script, and the engine replaces every non-embedded image reference before the window sees the data |
 | formDAM icon artwork | user-provided | src-tauri/icons/icon.png, used verbatim |
 | rapidocr-onnxruntime 1.2.3 (macOS) | Apache-2.0 | text-in-image search (services/ocrsvc.py); the wheel carries its PP-OCR detection, classification and recognition ONNX models (PaddleOCR, Apache-2.0). Installed only by requirements_macos.txt, so the Linux and Windows engines search text with tesseract on PATH |
 | Other Python packages frozen into the engine | MIT: annotated-doc, annotated-types, anyio, fastapi, h11, pydantic, pydantic-core, typing-inspection; MIT-0: cffi; BSD-3-Clause: click, idna, pycparser, protobuf, starlette; BSD: uvicorn; Apache-2.0: flatbuffers; Apache-2.0 OR BSD-2-Clause: packaging; PSF-2.0: typing-extensions; exifread: its own permissive notice (Copyright 2002-2007 Gene Cash) | read from the installed metadata of backend/requirements.txt, 2026-10-23 |
@@ -68,7 +75,7 @@ Tauri links these crates unedited (no `[patch]` and no vendored copy):
 | webpki-roots | CDLA-Permissive-2.0 | root certificates for TLS |
 | r-efi | MIT OR Apache-2.0 OR LGPL-2.1-or-later | used under MIT |
 
-The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This ledger and LICENSE ship inside every installer (`bundle.resources`).
+The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This ledger, LICENSE and THIRD-PARTY-NOTICES.txt ship inside every installer (`bundle.resources`); THIRD-PARTY-NOTICES.txt is also frozen into the engine, which shows it under Settings > App > About formDAM, Licences and notices.
 
 ## Build-time only (never distributed)
 
@@ -83,7 +90,7 @@ The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2
 
 | Component | License | Decision |
 | --- | --- | --- |
-| ffmpeg / ffprobe 7.1.5 | LGPL-2.1-or-later for the downloaded build; an installed one keeps its own licence | called as subprocess on PATH; never copied into the bundle, keeping the .app proprietary-safe & the binary user-replaceable. When none is installed, the engine downloads the LGPL build (`--disable-gpl --disable-nonfree`; libopus and libvpx BSD-3-Clause) from the nodemode-dev/formai-binaries release on first run (builds made before the repository was renamed use the older name, nodemode-dev/formcut-binaries, which keeps working), checks every file's SHA-256 against `backend/app/ffmpeg_record.py`, and puts it first on PATH; its source is attached to that release |
+| ffmpeg / ffprobe 7.1.5 | LGPL-2.1-or-later for the downloaded build; an installed one keeps its own licence | called as subprocess on PATH (video and audio probing, posters, waveforms, cover art, trims and loudness normalising; EXR, HDR, DPX, PSB and, when the build has libjxl, JPEG XL stills; frames of image sequences; VP8 and Opus playable copies of videos the window cannot play); never copied into the bundle, keeping the .app proprietary-safe & the binary user-replaceable. When none is installed, the engine downloads the LGPL build (`--disable-gpl --disable-nonfree`; libopus and libvpx BSD-3-Clause) from the nodemode-dev/formai-binaries release on first run (builds made before the repository was renamed use the older name, nodemode-dev/formcut-binaries, which keeps working), checks every file's SHA-256 against `backend/app/ffmpeg_record.py`, and puts it first on PATH; its source is attached to that release |
 | tesseract | Apache-2.0 | OCR for text search; same tier & reasoning as ffmpeg. brew install tesseract |
 | pymobiledevice3 (<8) | GPL-3.0-or-later | REMOVED from the bundle at zip v1.15.0: it had been collected into the frozen engine since v0.11.0 w/o a ledger row, & GPL is banned in anything we distribute. The AFC code path remains as an optional dev fallback that only activates if the user pip-installs the package themselves (never bundled); the native ImageCaptureCore path replaces it |
 

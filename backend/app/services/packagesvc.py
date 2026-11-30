@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from ..config import cache_dir
 from ..db import ex, q, q1
-from . import gpsscrub, libraryfs
+from . import filestrip, gpsscrub, libraryfs
 
 FORMAT = "formdam-share"
 VERSION = 1
@@ -129,15 +129,46 @@ def _strip_video(src: str, dest: str) -> bool:
     return done.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0
 
 
-def _payload(row, include_location: bool, work: str) -> Dict[str, Any]:
+def _strip_audio(src: str, dest: str) -> bool:
+    from ..dedup.visual import ffmpeg_path
+
+    ff = ffmpeg_path()
+    if not ff:
+        return False
+    for streams in audio_clean_streams():
+        done = subprocess.run([ff, "-y", "-v", "error", "-i", src, *streams, "-dn", "-map_metadata", "-1", dest],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
+        if done.returncode == 0 and os.path.isfile(dest) and os.path.getsize(dest) > 0:
+            return True
+    return False
+
+
+def audio_clean_streams(cover_input: int = 0) -> List[List[str]]:
+    redrawn = ["-map", "0:a", "-map", f"{cover_input}:v?", "-c:a", "copy", "-c:v", "png", "-disposition:v", "attached_pic"]
+    return [redrawn, ["-map", "0:a", "-c", "copy"]]
+
+
+def strip_timed(row, src: str, dest: str) -> bool:
+    return _strip_audio(src, dest) if row["kind"] == "audio" else _strip_video(src, dest)
+
+
+def _payload(row, include_location: bool, work: str, flatten: bool = False) -> Dict[str, Any]:
     src = libraryfs.abs_path(row["rel_path"])
     if include_location and not row["location_hidden"]:
         return {"path": src, "name": row["name"], "converted": False}
     target = os.path.join(work, secrets.token_hex(8) + os.path.splitext(row["name"])[1].lower())
-    if row["kind"] == "video":
-        if _strip_video(src, target):
+    if row["kind"] in ("video", "audio"):
+        if strip_timed(row, src, target):
             return {"path": target, "name": row["name"], "converted": False}
-        raise PackageError(f"{row['name']}: location could not be removed from this video (ffmpeg is needed)")
+        raise PackageError(f"{row['name']}: location could not be removed from this {row['kind']} item (ffmpeg is needed)")
+    from . import classify, filestrip
+
+    if classify.is_file_kind(row["kind"]):
+        try:
+            filestrip.strip_file(row, src, target, flatten=flatten)
+        except (filestrip.LocationRemains, OSError, ValueError) as exc:
+            raise PackageError(f"{row['name']}: location could not be removed ({exc})") from exc
+        return {"path": target, "name": row["name"], "converted": False}
     with open(src, "rb") as handle:
         clean = gpsscrub.scrub(handle.read())
     with open(target, "wb") as handle:
@@ -156,10 +187,10 @@ def _payload(row, include_location: bool, work: str) -> Dict[str, Any]:
     return {"path": target, "name": stem + ".jpg", "converted": True}
 
 
-def _entry(row, include_location: bool, work: str, members: List[Any]) -> Dict[str, Any]:
+def _entry(row, include_location: bool, work: str, members: List[Any], flatten: bool = False) -> Dict[str, Any]:
     from .extedit import external_path
 
-    payload = _payload(row, include_location, work)
+    payload = _payload(row, include_location, work, flatten)
     member = secrets.token_hex(16)
     members.append((member, payload["path"]))
     entry: Dict[str, Any] = {
@@ -203,7 +234,7 @@ def ensure_album_share(album_id: int) -> str:
 
 
 def build(ids: List[int], password: str, title: str, dest: str, include_location: bool, add_as: str,
-          album_id: Optional[int], sender: str, state: Dict[str, Any]) -> None:
+          album_id: Optional[int], sender: str, state: Dict[str, Any], flatten_pdfs: bool = False) -> None:
     if len(password) < MIN_PASSWORD:
         raise PackageError(f"Use a password of at least {MIN_PASSWORD} characters")
     pz = _zipper()
@@ -222,12 +253,23 @@ def build(ids: List[int], password: str, title: str, dest: str, include_location
     try:
         members: List[Any] = []
         entries = []
+        flattenable: List[Dict[str, Any]] = []
         for media_id in keep:
             row = q1("SELECT * FROM media WHERE id=?", (media_id,))
-            entry = _entry(row, include_location, work, members)
+            try:
+                entry = _entry(row, include_location, work, members, flatten_pdfs)
+            except PackageError as exc:
+                if not isinstance(exc.__cause__, filestrip.FlattenAvailable):
+                    raise
+                flattenable.append({"id": media_id, "name": row["name"]})
+                continue
             counts["items"] += 1
             counts["converted"] += int(entry["name"] != row["name"])
             entries.append(entry)
+        if flattenable:
+            state["flattenable"] = flattenable
+            raise PackageError(f"{len(flattenable)} PDF{'s' if len(flattenable) != 1 else ''} could not be cleaned of location "
+                               "and can only be shared flattened to images")
         package_id = uuid.uuid4().hex
         manifest: Dict[str, Any] = {"format": FORMAT, "version": VERSION, "package_id": package_id, "created_ts": time.time(),
                                     "sender": sender, "title": title or (album["name"] if album else "Shared Photos"),
@@ -343,7 +385,7 @@ def _apply_meta(media_id: int, entry: Dict[str, Any]) -> None:
         vals += [lat, lon]
     for key in ("trim_in", "trim_out"):
         value = _number(entry.get(key), 0, 1e7)
-        if value is not None and row[key] is None and row["kind"] == "video":
+        if value is not None and row[key] is None and row["kind"] in ("video", "audio"):
             sets.append(f"{key}=?")
             vals.append(value)
     if sets:

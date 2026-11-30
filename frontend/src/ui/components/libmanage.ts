@@ -263,8 +263,8 @@ export function mountDiskPage(host: HTMLElement, startPath: string): () => void 
 function quickLook(f: DiskFile): void {
   const modal = openModal(f.name, 900);
   const src = `/api/disk/file?path=${encodeURIComponent(f.path)}`;
-  const media = f.kind === "video"
-    ? h("video", { src, controls: true, autoplay: true, class: "quicklook" })
+  const media = f.kind === "video" || f.kind === "audio"
+    ? h(f.kind, { src, controls: true, autoplay: true, class: "quicklook" })
     : h("img", { src, alt: f.name, class: "quicklook" });
   modal.body.append(media, h("div", { class: "field-hint" }, `${humanBytes(f.size)} · ${f.path}`));
 }

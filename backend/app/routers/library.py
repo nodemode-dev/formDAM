@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from .. import jobs, libraries
 from ..config import cache_dir, library_root, originals_dir
 from ..db import ex, init_db, q, q1, setting_get, setting_set
-from ..services import classify, decode, libraryfs, thumbs
+from ..services import classify, decode, fsthumbs, libraryfs, thumbs
 
 router = APIRouter()
 
@@ -79,11 +79,14 @@ def switch_library(body: SwitchIn):
     from .. import vaultcrypt
 
     vaultcrypt.stop()
+    from ..services import assetwork
+    assetwork.stop()
     os.environ["FORMDAM_LIBRARY"] = path
     init_db()
     os.makedirs(originals_dir(), exist_ok=True)
     os.makedirs(cache_dir(), exist_ok=True)
     vaultcrypt.startup()
+    assetwork.startup()
     _reset_caches()
     libraries.remember(path, body.name)
     from . import browse, curate, discover, geo
@@ -232,7 +235,11 @@ def browse_disk(path: str = Query("", max_length=4000)):
     target = os.path.abspath(os.path.expanduser(path or "~"))
     if not os.path.isdir(target):
         raise HTTPException(404, detail="That folder does not exist")
+    from ..services import plainscan
+
+    plainscan.remember_folder(target, "disk")
     dirs, files = [], []
+    guard = fsthumbs.ProtectedIndex()
     try:
         entries = sorted(os.scandir(target), key=lambda e: e.name.lower())
     except PermissionError:
@@ -249,6 +256,8 @@ def browse_disk(path: str = Query("", max_length=4000)):
                 continue
             st = entry.stat()
         except OSError:
+            continue
+        if guard.covers(entry.path, entry.name, st.st_size):
             continue
         files.append({"name": entry.name, "path": entry.path, "size": st.st_size, "mtime": st.st_mtime, "kind": kind})
     for f in files[:2000]:
@@ -334,6 +343,8 @@ def _media_file(path: str) -> str:
     full = os.path.abspath(os.path.expanduser(path))
     if not os.path.isfile(full) or not classify.media_kind(os.path.basename(full))[0]:
         raise HTTPException(404, detail="Not a media file")
+    if fsthumbs.is_protected(full, os.path.basename(full), os.path.getsize(full)):
+        raise HTTPException(404, detail="Not a media file")
     return full
 
 
@@ -341,15 +352,17 @@ def _media_file(path: str) -> str:
 def disk_thumb(path: str = Query(..., max_length=4000), s: int = Query(384, ge=64, le=2048)):
     full = _media_file(path)
     st = os.stat(full)
-    key = hashlib.sha1(f"{full}|{st.st_mtime}|{st.st_size}|{s}".encode()).hexdigest()
-    folder = os.path.join(cache_dir(), "fsthumbs")
+    out = fsthumbs.thumb_file(full, st, s)
+    folder = os.path.dirname(out)
     os.makedirs(folder, exist_ok=True)
-    out = os.path.join(folder, f"{key}.webp")
+    key = os.path.basename(out)[:-5]
     if not os.path.isfile(out):
         kind, _ = classify.media_kind(os.path.basename(full))
         img = None
         if kind == "image":
             img = decode.open_image(full, os.path.basename(full), max_long=s)
+        elif kind == "audio":
+            img = thumbs.audio_still(full, s)
         else:
             from ..dedup.visual import ffmpeg_path
             import subprocess
@@ -368,6 +381,9 @@ def disk_thumb(path: str = Query(..., max_length=4000), s: int = Query(384, ge=6
         if img is None:
             raise HTTPException(415, detail="No preview for this file")
         img.convert("RGB").save(out, "WEBP", quality=80)
+        if fsthumbs.is_protected(full, os.path.basename(full), st.st_size):
+            os.unlink(out)
+            raise HTTPException(404, detail="Not a media file")
     return FileResponse(out, media_type="image/webp", headers={"Cache-Control": "private, max-age=3600"})
 
 
@@ -376,7 +392,7 @@ def disk_file(path: str = Query(..., max_length=4000)):
     full = _media_file(path)
     ext = os.path.splitext(full)[1].lower()
     kind, mime = classify.media_kind(os.path.basename(full))
-    if kind == "video" or ext in WEB_NATIVE:
+    if classify.is_timed(kind) or ext in WEB_NATIVE:
         return FileResponse(full, media_type=mime or "application/octet-stream", headers={"Cache-Control": "no-store"})
     img = decode.open_image(full, os.path.basename(full), max_long=3072, develop=True)
     if img is None:

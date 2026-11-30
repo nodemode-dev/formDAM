@@ -26,7 +26,24 @@ def _is_raw(name: str) -> bool:
 
 
 def read(path: str, kind: str) -> Dict[str, Any]:
+    if kind == "audio":
+        from . import audiometa
+
+        return audiometa.read_audio(path)
     return exifmeta.read_image(path) if kind == "image" else exifmeta.read_video(path)
+
+
+def _apply_audio(row, meta: Dict[str, Any]) -> None:
+    title = meta.get("title") if not row["meta_ver"] and not row["title"] else None
+    ex(
+        """UPDATE media SET audio_codec=?, sample_rate=?, channels=?, bit_depth=?, bitrate=?, artist=?, album_title=?,
+           genre=?, track=?, release_year=?, has_cover=?, duration=COALESCE(duration, ?), title=COALESCE(?, title)
+           WHERE id=?""",
+        (meta.get("codec") or None, meta.get("sample_rate"), meta.get("channels"), meta.get("bit_depth"),
+         meta.get("bitrate"), meta.get("artist") or None, meta.get("album") or None, meta.get("genre") or None,
+         meta.get("track") or None, meta.get("year"), 1 if meta.get("has_cover") else 0, meta.get("duration"),
+         title or None, row["id"]),
+    )
 
 
 def _dims(path: str) -> Optional[tuple]:
@@ -42,6 +59,11 @@ def apply(media_id: int, meta: Optional[Dict[str, Any]] = None) -> Optional[Dict
     path = libraryfs.abs_path(row["rel_path"])
     if not os.path.isfile(path):
         return None
+    from . import classify
+
+    if classify.is_file_kind(row["kind"]):
+        ex("UPDATE media SET meta_ver=? WHERE id=?", (META_VER, media_id))
+        return {}
     if meta is None:
         meta = read(path, row["kind"])
     width, height = row["width"], row["height"]
@@ -82,6 +104,8 @@ def apply(media_id: int, meta: Optional[Dict[str, Any]] = None) -> Optional[Dict
     ex("UPDATE media SET is_animated=?, is_timelapse=?, is_cinematic=?, is_spatial=? WHERE id=?",
        (1 if meta.get("animated") else 0, 1 if meta.get("timelapse") else 0, 1 if meta.get("cinematic") else 0,
         1 if meta.get("spatial") else 0, media_id))
+    if row["kind"] == "audio":
+        _apply_audio(row, meta)
     if meta.get("content_id"):
         pair_live(media_id, meta["content_id"], row["kind"])
     for hook in list(_after_apply):

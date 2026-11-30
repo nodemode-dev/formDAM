@@ -1,5 +1,72 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/plaincopies.ts · Settings > Vault: plain copies of protected items
+- refers-to: plaincopies.ts (new) plainCopiesPanel, confirmMove; settings.ts vault pane; styles/app.css .plain-copies, .plain-copy, .plain-copy-path
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+The Vault & Keychain pane gains a section for the plain-copy scan. Show Plain Copies (after the vault gate) lists what the scan found, each with its path and the item it matches, with Move into Vault and Ignore; Move asks first and says the file is checked against the protected copy, removed from its folder and put back there on restore. Scan Again runs the scan and reloads the list. The list appears only after a click, so nothing arrives late into a laid-out pane.
+
+### ui/components/flatten.ts · ask before flattening a PDF
+- refers-to: flatten.ts (new) offerFlatten, flattenText; outputs.ts runExport; packages.ts the create step; sharing.ts writeGallery; engine/types.ts JobState.flattenable; styles/app.css .flatten-list; tests/flatten.test.ts
+- kind: feature
+- logged: after v1.32.4 · 2026-11-29
+
+When an export, package or web gallery comes back with PDFs that can only leave without location as images, a dialog names them (up to eight, then a count), says that every page becomes a 150 dpi picture, that text can no longer be selected, copied or searched and that links and form fields are gone, and that the library copy is unchanged. Leave Them Out (or closing) exports nothing more and writes no package or gallery; Flatten to Images runs the export again for just those items, or the package or gallery again, with flatten_pdfs set.
+
+### ui/components/assetbodies.ts, audioplayer.ts, trim.ts, vaultmove.ts, importer.ts · review fixes for the window
+- refers-to: styles/assets.css .asset-preview, .asset-font, .asset-cues, .asset-excerpt, .asset-model, .asset-turntable, .swatch-chip; styles/audio.css .no-wave; assetbodies.ts meshInk, rgbOf, drawMesh, modelBody, captionBody, lottieBody; audioplayer.ts key, wave drag; trim.ts trimSurface, openTrim, done; editor.ts paste-edits shortcut; vaultmove.ts referencedCount; importer.ts mediaFiles; engine/assetkinds.ts assetFacts
+- kind: fix
+- logged: after v1.32.4 · 2026-11-29
+
+From the branch review. The asset panel is centred, so every body that filled in late moved the head and buttons; each body now has its height from the start (previews, PDF pages and the model box 56vh, the font box 40vh with its fallback image inside it, cues 50vh, the excerpt 56vh), and an audio track keeps its height when the waveform cannot be fetched. The turntable reads its ground and face colours from --glass-bg-2 and --text, the swatch rim uses --glass-border and the wave colours fall back to the text colour. Mesh, cue and Lottie fetches carry the body's abort signal, and drags end on pointercancel as well as pointerup. The viewer's audio keys do nothing while a dialog or an editor (Trim included) is open, Trim pauses whatever was playing and releases its video when it closes, a failed Trim save shows an error, and the paste-edits shortcut is off during Trim. The vault-move confirm counts an item it has not loaded as referenced, so it asks rather than moving silently. Dropped dotfiles, Office lock files and desktop.ini are skipped, and assetFacts builds its rows without pushing into the handler's array.
+
+### ui/components/vaultmove.ts · confirm before an in-place original moves into the vault
+- refers-to: vaultmove.ts (new) referencedCount, vaultMoveText, confirmVaultMove; selectbar.ts Hide, Delete, Add to Album (private); grid.ts context Hide and Move to Trash; viewer.ts Hide and Delete; dedup.ts Keep this one and Trash; tests/vaultmove.test.ts
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+Hiding, deleting or adding to a private album an item that was added in place now moves its original file into the vault (backend HASHOUT, same date). Before any of those actions, when at least one of the items is referenced, a dialog says how many original files live outside the library, that they will be encrypted, checked and then removed from their folders, and that restoring puts them back or beside their old place under a new name. Cancel or closing the dialog does nothing. Items that all live in the library get no dialog, so the usual one-click hide and delete are unchanged.
+
+### ui/components/notices.ts · Third-party notices in Settings
+- refers-to: notices.ts (new) thirdPartyNotices; settings.ts App pane, Licences and notices; styles/app.css .settings-notices-text
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+Settings > App > About formDAM > Licences and notices now holds a second disclosure, Third-party notices, which shows THIRD-PARTY-NOTICES.txt as the engine serves it (/api/notices). The text is fetched the first time the section opens, not with Settings, because it is about 1.6 MB. The box has a fixed 320 px height from the start and scrolls inside itself, so the arrival of the text moves nothing (zero layout shift); a failed fetch says so in the same box and is retried on the next opening. Colours and borders use the glass and text tokens.
+
+### ui/components/assetbodies.ts · pages and the turntable
+- refers-to: assetbodies.ts pdfBody, excerptBody, modelBody, drawMesh; assetkinds.ts documentFacts, modelFacts, rotatePoint; library.ts, sidebar.ts, store.ts, organize.ts, pages.ts Documents and 3D Models; styles/assets.css
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+A PDF opens on its first page with Previous and Next through the engine's page images; other documents show their preview beside the first 2000 characters of their text. A 3D model opens as a canvas turntable drawn in the window (painter's order, flat shading, the same light as the engine's still), turning on its own until dragged.
+
+### ui/components/assetbodies.ts · resource bodies in the viewer
+- refers-to: assetbodies.ts (new) fontBody, paletteBody, captionBody, lottieBody, registerAssetBodies; assetkinds.ts fontFacts, lutFacts, captionFacts, paletteFacts, lottieFacts, sequenceFacts, clockLabel, swatchesOf; main.ts registerAssetBodies; library.ts, sidebar.ts, store.ts, organize.ts, pages.ts Design Resources; viewer.ts playable-copy fallback for video; package.json lottie-web 5.12.2; styles/assets.css
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+A font opens as a live specimen at 48, 32, 20 and 14 px with an editable line; a palette as a grid of named swatches; captions as the cue list with times; a Lottie animation plays in an SVG renderer. lottie-web is imported only when an animation is opened, from its light build, which has no expression evaluator. A video the window cannot play switches once to the engine's /play copy.
+
+### engine/assetkinds.ts, ui/components/assetview.ts · file kinds in the window, Form projects first
+- refers-to: assetkinds.ts (new) FILE_KINDS, isFileKind, kindIcon, kindLabel, countLine, appName, openLabel, projectFacts, assetFacts; assetview.ts (new) createAssetView, assetBody; viewer.ts showAsset; types.ts MediaKind, AssetFacts, the asset fields, summary and filter names; grid.ts kind marks; infopanel.ts asset facts; sidebar.ts Form Projects; library.ts, store.ts, organize.ts (rules app, format, pages), pages.ts; importer.ts drop filter; icons-extra.ts project, cube, swatch, frames, launch; styles/assets.css; tests/assets.test.ts
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+A project, document, model, design resource or image sequence opens in the viewer as a Glass panel: the engine's preview, the facts the engine read (assetFacts, one table per kind), Download, and for a Form project "Open in <App>". A kind can give the panel a richer body than the still (pages, a turntable, a player) through assetBody, keyed by kind or kind:subkind. The drop zone now passes every file with an extension to the engine, which skips what it does not know and counts it.
+
+### engine/audiofmt.ts, ui/components/audioplayer.ts, trim.ts · the audio player and the Audio section
+- refers-to: audiofmt.ts (new); audioplayer.ts (new) createAudioPlayer; trim.ts (new) openTrim, honorTrim, isTrimming, moved out of editor.ts; viewer.ts showAudio, stopAudio, audioReady; types.ts MediaKind, the audio fields, LibrarySummary.audio, FilterName audio; store.ts LEGACY_SPECS audio, SortOrder duration; sidebar.ts, library.ts, grid.ts, infopanel.ts, organize.ts, pages.ts, importer.ts, libmanage.ts, curate.ts; icons-extra.ts audio, loop, volume, mute; styles/audio.css; tests/audio.test.ts
+- kind: feat
+- logged: after v1.32.4 · 2026-11-29
+
+The viewer shows an audio item as a Glass panel: cover art or the waveform thumb, title, artist and album, the codec line, a waveform canvas to click or drag for seeking, play and pause, loop, mute and a volume slider whose value is kept in the ui preferences. The keys follow the common player keys and stay clear of the viewer's own: Space or K plays and pauses, J and L go back and forward five seconds, Shift+L loops, M mutes, Up and Down change the volume; the arrows still step between items and 0 to 9, X and . still rate, label, reject and favourite. The player plays the original and switches to the engine's /listen copy once if the original fails. A saved trim is honoured as for video, looping inside it when loop is on.
+
+The trim screen moved to trim.ts so editor.ts stays under the size limit; it uses the same player for audio and offers loudness normalising on Save as New Clip. The pure parts (codec, rate and channel labels, the peak resampling, the seek fraction, volume clamping and the key map) are in engine/audiofmt.ts so the tests reach them without a DOM.
+
+The tests run under Node 22 as in CI. Under Node 25 the three AMOLED tests fail before and after this change because Node's own localStorage shadows jsdom's; NODE_OPTIONS=--no-experimental-webstorage makes them pass.
+
 ### engine/theme.ts + ui/components/settings.ts · AMOLED Black, one more appearance setting
 - refers-to: theme.ts ThemePrefs.amoled, loadTheme, applyTheme (data-oled, tint, rgb), mirrorOled, OLED_MIRROR; settings.ts oledCheck, reset handler
 - kind: feat

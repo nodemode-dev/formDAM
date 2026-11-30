@@ -45,7 +45,8 @@
       "binaries/formdam-backend": "formdam-backend",
       "../LICENSE": "LICENSE",
       "../NOTICE.md": "NOTICE.md",
-      "../LICENSES.md": "LICENSES.md"
+      "../LICENSES.md": "LICENSES.md",
+      "../THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
     }
   }
 }

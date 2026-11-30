@@ -1,10 +1,11 @@
 import json
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 from .. import jobs
-from ..config import VERSION, db_path, library_root, models_dir
+from ..config import VERSION, db_path, library_root, models_dir, notices_path
 from ..db import q1, setting_get, setting_set, ex
 from ..services import fsbrowse, native_picker, ocrsvc
 
@@ -19,6 +20,21 @@ def health():
         "ok": True, "version": VERSION, "library": library_root(), "db": db_path(),
         "models": models_dir(), "ffmpeg": bool(_visual.ffmpeg_path()),
     }
+
+
+NOTICES_CAP = 16 * 1024 * 1024
+
+
+@router.get("/notices", response_class=PlainTextResponse)
+def notices():
+    try:
+        with open(notices_path(), "r", encoding="utf-8") as handle:
+            text = handle.read(NOTICES_CAP + 1)
+    except OSError:
+        raise HTTPException(404, detail="The third-party notices are not in this build")
+    if len(text) > NOTICES_CAP:
+        raise HTTPException(500, detail="The third-party notices file is larger than expected")
+    return PlainTextResponse(text, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/fs/roots")
@@ -104,6 +120,12 @@ def summary():
         "total": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible}"),
         "photos": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='image'"),
         "videos": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='video'"),
+        "audio": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='audio'"),
+        "projects": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='project'"),
+        "sequences": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='sequence'"),
+        "models": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='model'"),
+        "documents": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='document'"),
+        "resources": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND kind='resource'"),
         "screenshots": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND is_screenshot=1"),
         "screenrecs": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND is_screen_rec=1"),
         "favorites": count(f"SELECT COUNT(*) AS n FROM media WHERE {visible} AND favorite=1"),

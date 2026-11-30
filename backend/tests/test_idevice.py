@@ -69,7 +69,7 @@ def test_drop_upload_import(client):
         files=[
             ("files", ("drop_a.jpg", a, "image/jpeg")),
             ("files", ("drop_b.jpg", b, "image/jpeg")),
-            ("files", ("notes.txt", b"hello", "text/plain")),
+            ("files", ("notes.xyz", b"hello", "application/octet-stream")),
         ],
         headers=HEADERS,
     )

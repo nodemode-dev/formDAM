@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 
 from .config import cache_dir, library_root
 from .db import connect, ex, q, q1, reset_thread_conn, setting_get, setting_set
+from .services.vaultrefs import fsync_dir
 
 MAGIC = b"DAMV1\n"
 HEADER_LEN = 16
@@ -148,6 +149,7 @@ def _encrypt_stream(source, dst: str, ck: bytes) -> None:
         out.flush()
         os.fsync(out.fileno())
     os.replace(part, dst)
+    fsync_dir(os.path.dirname(dst))
 
 
 def _encrypt_file(src: str, dst: str, ck: bytes) -> None:
@@ -193,6 +195,7 @@ class Sealed:
             out.flush()
             os.fsync(out.fileno())
         os.replace(part, dst)
+        fsync_dir(os.path.dirname(dst))
 
 
 def ensure_keypair() -> None:
@@ -380,7 +383,7 @@ def _scrub(media_id: int) -> None:
     folder = os.path.join(cache_dir(), "thumbs")
     for path in glob.glob(os.path.join(glob.escape(folder), f"{media_id}_*")):
         _unlink(path)
-    for sub in ("render", "effects", "share"):
+    for sub in ("render", "effects", "share", "listen", "play"):
         for path in glob.glob(os.path.join(glob.escape(os.path.join(cache_dir(), sub)), f"{media_id}_*")):
             _unlink(path)
     faces = os.path.join(cache_dir(), "faces")
@@ -400,27 +403,52 @@ def _flag_webcache() -> None:
         pass
 
 
+def _referenced(row) -> bool:
+    return "referenced" in row.keys() and bool(row["referenced"])
+
+
 def _protect(row, home: str) -> None:
-    from .services import libraryfs, thumbs
+    from .services import fsthumbs, libraryfs, vaultrefs
 
     media_id = row["id"]
-    if "referenced" in row.keys() and row["referenced"]:
-        row = libraryfs.consolidate(media_id)
-        if row is None:
-            return
     src = libraryfs.abs_path(row["rel_path"])
     if not os.path.isfile(src):
         return
+    before = vaultrefs.stamp(src)
+    if vaultrefs.recently_failed(media_id, before):
+        _scrub(media_id)
+        fsthumbs.forget(src)
+        return
+    try:
+        _seal_item(row, home, src, before)
+    except vaultrefs.OriginalKept:
+        vaultrefs.mark_failed(media_id, before)
+        _scrub(media_id)
+        fsthumbs.forget(src)
+        raise
+    vaultrefs.clear_failed(media_id)
+
+
+def _seal_item(row, home: str, src: str, before) -> None:
+    from .services import fsthumbs, thumbs, vaultrefs
+
+    media_id = row["id"]
     ck, blob = os.urandom(32), secrets.token_hex(16)
     for size in thumbs.SIZES:
         plain = thumbs.thumb_path(media_id, size)
         if os.path.isfile(plain):
             _encrypt_file(plain, _blob(blob, f".t{size}"), ck)
     if not os.path.isfile(_blob(blob, ".t384")):
-        made = thumbs.ensure_thumb(media_id, row["rel_path"], row["kind"], 384)
+        made = thumbs.ensure_thumb(media_id, row["rel_path"], row["kind"], 384, sealing=True)
         if made and os.path.isfile(made):
-            _encrypt_file(made, _blob(blob, ".p384" if "_ph." in made else ".t384"), ck)
+            _encrypt_file(made, _blob(blob, ".p384" if "_ph." in made or "_card_" in made else ".t384"), ck)
     _encrypt_file(src, _blob(blob), ck)
+    sidecar = vaultrefs.own_sidecar(src)
+    if sidecar:
+        _encrypt_file(sidecar, _blob(blob, ".xmp"), ck)
+    if _referenced(row) and not (vaultrefs.sealed_matches(Sealed(_blob(blob), ck), src) and vaultrefs.stamp(src) == before):
+        _drop(blob)
+        raise vaultrefs.OriginalKept("the protected copy of a referenced original did not match it")
     meta = json.dumps({"ocr": row["ocr_text"], "face_state": row["face_state"]}).encode()
     nonce = os.urandom(12)
     ex(
@@ -428,8 +456,19 @@ def _protect(row, home: str) -> None:
         (media_id, blob, _seal(ck, _home_pub(home)), home, row["rel_path"],
          _b64(nonce + AESGCM(ck).encrypt(nonce, meta, META_LABEL)), time.time()),
     )
+    if _referenced(row):
+        try:
+            vaultrefs.remove_original(src)
+        except vaultrefs.OriginalKept:
+            ex("DELETE FROM vault_items WHERE media_id=?", (media_id,))
+            _drop(blob)
+            raise
+    else:
+        _unlink(src)
+    if sidecar:
+        _unlink(sidecar)
     ex("UPDATE media SET ocr_text='', face_state=CASE WHEN face_state=0 THEN 2 ELSE face_state END WHERE id=?", (media_id,))
-    _unlink(src)
+    fsthumbs.forget(src)
     _scrub(media_id)
     _flag_webcache()
 
@@ -445,17 +484,31 @@ def _open_ck(item) -> bytes:
 
 
 def _unprotect(row, item) -> None:
-    from .services import libraryfs, thumbs
+    from .services import libraryfs, thumbs, vaultrefs, xmpsvc
 
     media_id = row["id"]
     ck = _open_ck(item)
     rel = item["home_rel"]
     dest = libraryfs.abs_path(rel)
-    if os.path.exists(dest) or q1("SELECT id FROM media WHERE rel_path=? AND id<>?", (rel, media_id)):
+
+    def taken(path: str) -> bool:
+        return q1("SELECT id FROM media WHERE rel_path=? AND id<>?", (path, media_id)) is not None
+
+    if _referenced(row) and os.path.isabs(rel):
+        dest = rel = vaultrefs.restore_path(rel, taken)
+    elif os.path.exists(dest) or taken(rel):
         dest = libraryfs._dest_for(row["created_ts"], os.path.basename(rel))
         rel = os.path.relpath(dest, libraryfs.abs_path(""))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    Sealed(_blob(item["blob"]), ck).write_to(dest)
+    try:
+        Sealed(_blob(item["blob"]), ck).write_to(dest)
+    except Exception:
+        if _referenced(row) and os.path.isfile(dest) and os.path.getsize(dest) == 0:
+            _unlink(dest)
+        raise
+    side = _blob(item["blob"], ".xmp")
+    if os.path.isfile(side) and not os.path.exists(xmpsvc.sidecar_for(dest)):
+        Sealed(side, ck).write_to(xmpsvc.sidecar_for(dest))
     for size in thumbs.SIZES:
         path = _blob(item["blob"], f".t{size}")
         if os.path.isfile(path):
@@ -470,14 +523,41 @@ def _unprotect(row, item) -> None:
     _drop(item["blob"])
 
 
+def _finish_referenced(row, item) -> None:
+    from .services import fsthumbs, vaultrefs
+
+    src = item["home_rel"]
+    if not vaultrefs.sealed_matches(Sealed(_blob(item["blob"]), _open_ck(item)), src):
+        return
+    vaultrefs.remove_original(src)
+    fsthumbs.forget(src)
+    _scrub(row["id"])
+
+
 def _reseal(item, home: str) -> None:
     ck = _open_ck(item)
     ex("UPDATE vault_items SET sealed=?, home=? WHERE media_id=?", (_seal(ck, _home_pub(home)), home, item["media_id"]))
 
 
+PLAIN_EXTRAS = ("wave", "preview", "card", "mesh", "pages", "page", "cues", "specimen", "lut")
+
+
+def _drop_plain_audio(media_id: int, sealing: bool = False) -> None:
+    thumbs_dir = os.path.join(cache_dir(), "thumbs")
+    tags = [tag for tag in PLAIN_EXTRAS if not (sealing and tag == "preview")]
+    patterns = ((os.path.join(cache_dir(), "listen"), f"{media_id}_*"), (os.path.join(cache_dir(), "play"), f"{media_id}_*"),
+                *((thumbs_dir, f"{media_id}_{tag}_*") for tag in tags),
+                *((thumbs_dir, f"{media_id}_{tag}[0-9]*") for tag in ("page",)))
+    for folder, name in patterns:
+        for path in glob.glob(os.path.join(glob.escape(folder), name)):
+            _unlink(path)
+
+
 def _settle(row) -> bool:
     try:
         home = home_for(row)
+        if protected(row):
+            _drop_plain_audio(row["id"], sealing=home is not None)
         item = _item(row["id"])
         if home is not None and item is None:
             _protect(row, home)
@@ -485,6 +565,8 @@ def _settle(row) -> bool:
             _unprotect(row, item)
         elif item is not None and item["home"] != home:
             _reseal(item, home)
+        elif item is not None and _referenced(row) and os.path.isabs(item["home_rel"]) and os.path.isfile(item["home_rel"]):
+            _finish_referenced(row, item)
     except Locked:
         return False
     except Exception as exc:
@@ -506,6 +588,28 @@ def reconcile(media_id: int) -> bool:
     return ok
 
 
+def release_original(media_id: int) -> bool:
+    from .services import vaultrefs
+
+    with _op:
+        item, row = _item(media_id), q1("SELECT * FROM media WHERE id=?", (media_id,))
+        if item is None or row is None or not _referenced(row) or not os.path.isabs(item["home_rel"]):
+            return True
+        try:
+            ck = _open_ck(item)
+            dest = vaultrefs.restore_path(item["home_rel"], lambda path: False)
+        except Exception as exc:
+            print(f"vault: item {media_id} original not given back: {exc}", flush=True)
+            return False
+        try:
+            Sealed(_blob(item["blob"]), ck).write_to(dest)
+        except Exception as exc:
+            _unlink(dest)
+            print(f"vault: item {media_id} original not given back: {exc}", flush=True)
+            return False
+        return True
+
+
 def purge(media_id: int) -> None:
     with _op:
         item = _item(media_id)
@@ -513,27 +617,18 @@ def purge(media_id: int) -> None:
             _drop(item["blob"])
             ex("DELETE FROM vault_items WHERE media_id=?", (media_id,))
         _scrub(media_id)
-        from .services.extedit import edits_dir, work_dir
+        from .services.extedit import edits_dir, files_in_use, work_dir
 
-        kept = _edit_files_in_use(media_id)
+        kept = files_in_use(media_id)
         for folder in (edits_dir(), work_dir()):
             for path in glob.glob(os.path.join(glob.escape(folder), f"{media_id}-*")):
                 if os.path.basename(path) not in kept:
                     _unlink(path)
 
 
-def _edit_files_in_use(media_id: int) -> set:
-    names = set()
-    for row in q("SELECT edit_json FROM media WHERE id<>? AND edit_json LIKE '%external%'", (media_id,)):
-        try:
-            state = json.loads(row["edit_json"]) or {}
-        except ValueError:
-            continue
-        ext = state.get("external") if isinstance(state, dict) else None
-        name = os.path.basename(str((ext or {}).get("file") or "")) if isinstance(ext, dict) else ""
-        if name:
-            names.add(name)
-    return names
+def sealed_for(media_id: int) -> Optional[Sealed]:
+    item = _item(media_id)
+    return Sealed(_blob(item["blob"]), _open_ck(item)) if item is not None else None
 
 
 def is_vaulted(media_id: int) -> bool:
@@ -617,15 +712,16 @@ def _scrub_vaulted() -> None:
     vaulted = {row["media_id"] for row in q("SELECT media_id FROM vault_items")}
     if not vaulted:
         return
-    folder = os.path.join(cache_dir(), "thumbs")
-    try:
-        names = os.listdir(folder)
-    except OSError:
-        names = []
-    for name in names:
-        head = name.split("_", 1)[0]
-        if head.isdigit() and int(head) in vaulted:
-            _unlink(os.path.join(folder, name))
+    for sub in ("thumbs", "listen", "play", "share", "render", "effects"):
+        folder = os.path.join(cache_dir(), sub)
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            names = []
+        for name in names:
+            head = name.split("_", 1)[0]
+            if head.isdigit() and int(head) in vaulted:
+                _unlink(os.path.join(folder, name))
     faces = os.path.join(cache_dir(), "faces")
     for face in q("SELECT f.id FROM faces f JOIN vault_items v ON v.media_id=f.media_id"):
         _unlink(os.path.join(faces, f"{face['id']}.jpg"))

@@ -94,14 +94,14 @@ class ExportError(Exception):
 def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
     from . import gpsscrub, packagesvc
 
-    if row["kind"] == "video":
+    if row["kind"] in ("video", "audio"):
         work = src
         if isinstance(src, (bytes, bytearray)):
             work = target + ".src"
             with open(work, "wb") as fh:
                 fh.write(src)
         try:
-            done = packagesvc._strip_video(work, target)
+            done = packagesvc.strip_timed(row, work, target)
         except Exception:
             done = False
         finally:
@@ -110,10 +110,15 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
         if not done:
             if os.path.exists(target):
                 os.remove(target)
-            raise ExportError(f"{row['name']}: location and metadata could not be removed from this video (ffmpeg is needed)")
+            raise ExportError(f"{row['name']}: location and metadata could not be removed from this {row['kind']} item (ffmpeg is needed)")
         return
     if opts.get("metadata") == "none":
         raise ExportError(f"{row['name']}: an unmodified original keeps its metadata; export it as a rendered copy to leave the metadata out")
+    from . import classify
+
+    if classify.is_file_kind(row["kind"]):
+        _copy_file_kind(src, target, row, bool(opts.get("flatten_pdfs")))
+        return
     if isinstance(src, (bytes, bytearray)):
         data = bytes(src)
     else:
@@ -126,6 +131,15 @@ def _copy_stripped(src: Any, target: str, row, opts: Dict[str, Any]) -> None:
         return
     os.remove(target)
     raise ExportError(f"{row['name']}: location could not be removed from this original")
+
+
+def _copy_file_kind(src: Any, target: str, row, flatten: bool = False) -> None:
+    from . import filestrip
+
+    try:
+        filestrip.strip_file(row, src, target, flatten=flatten)
+    except (filestrip.LocationRemains, OSError, ValueError) as exc:
+        raise ExportError(f"{row['name']}: location could not be removed ({exc})") from exc
 
 
 def _free_target(path: str, taken: set, sidecar: bool) -> str:
@@ -212,6 +226,12 @@ def export_one(row, dest: str, seq: int, opts: Dict[str, Any], taken: set) -> Op
     return target
 
 
+def _flattenable(err: BaseException) -> bool:
+    from . import filestrip
+
+    return isinstance(err.__cause__, filestrip.FlattenAvailable)
+
+
 def export_job(ids: List[int], dest: str, opts: Dict[str, Any], state: Dict[str, Any]) -> None:
     from .. import vaultcrypt
 
@@ -230,6 +250,8 @@ def export_job(ids: List[int], dest: str, opts: Dict[str, Any], state: Dict[str,
             done = export_one(row, dest, seq, merged, taken)
         except ExportError as err:
             state.setdefault("failures", []).append(str(err))
+            if _flattenable(err):
+                state.setdefault("flattenable", []).append({"id": media_id, "name": row["name"]})
             done = None
         except Exception:
             done = None

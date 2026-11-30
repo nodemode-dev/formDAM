@@ -14,5 +14,8 @@
     "vite": "^8.1.5",
     "vitest": "^4.1.11",
     "jsdom": "^29.1.1"
+  },
+  "dependencies": {
+    "lottie-web": "5.12.2"
   }
 }

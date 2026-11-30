@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from .. import jobs
 from ..db import setting_get, setting_set
 from ..security import shell_allowed
-from ..services import followon, idevicesvc, libraryfs, thumbs
+from ..services import classify, followon, idevicesvc, libraryfs, thumbs
 
 router = APIRouter()
 
@@ -30,29 +30,29 @@ def start_import(body: ImportIn):
     targets = [t for t in targets if os.path.exists(t)]
     if not targets:
         raise HTTPException(404, detail="That path does not exist. Check for typos.")
+    from ..services import plainscan
+
+    for target in targets:
+        plainscan.remember_folder(target, "import")
 
     def run(state: Dict[str, Any]) -> None:
         counts = {"found": 0, "imported": 0, "duplicates": 0, "skipped": 0, "failed": 0}
         state["counts"] = counts
         files = []
         for target in targets:
-            files.extend(libraryfs.gather_media(target))
+            files.extend(libraryfs.gather_items(target))
         counts["found"] = len(files)
         libraryfs.begin_batch("folder", ", ".join(os.path.basename(t.rstrip(os.sep)) or t for t in targets))
         for path in files:
             try:
-                result = libraryfs.import_one(path, move=body.move and not body.reference, reference=body.reference)
+                result = libraryfs.import_item(path, move=body.move and not body.reference, reference=body.reference)
             except Exception:
                 counts["failed"] += 1
                 continue
             status = result["status"]
             if status == "imported":
                 counts["imported"] += 1
-                if result.get("kind") == "video" and result.get("id"):
-                    try:
-                        thumbs.ensure_thumb(result["id"], result["rel_path"], "video", 384)
-                    except Exception:
-                        pass
+                _poster(result)
             elif status == "duplicate":
                 counts["duplicates"] += 1
             else:
@@ -68,7 +68,16 @@ UPLOAD_EXTS = {
     ".dng", ".mov", ".mp4", ".m4v", ".webm", ".mkv", ".3gp", ".avi", ".avif", ".mts",
     ".cr2", ".cr3", ".crw", ".nef", ".nrw", ".arw", ".srf", ".sr2", ".raf", ".orf", ".rw2", ".rwl", ".pef",
     ".srw", ".x3f", ".3fr", ".iiq", ".erf", ".kdc", ".dcr", ".mos", ".mrw",
-}
+} | {f".{ext}" for ext in classify.AUDIO_EXTS}
+
+
+def _poster(result: Dict[str, Any]) -> None:
+    if not classify.is_timed(result.get("kind")) or not result.get("id"):
+        return
+    try:
+        thumbs.ensure_thumb(result["id"], result["rel_path"], result["kind"], 384)
+    except Exception:
+        pass
 
 
 @router.post("/import/upload")
@@ -79,7 +88,7 @@ def import_upload(files: List[UploadFile] = File(...)):
     with tempfile.TemporaryDirectory(prefix="dam-drop-") as tmp:
         for upload in files:
             name = os.path.basename(upload.filename or "dropped")
-            if os.path.splitext(name)[1].lower() not in UPLOAD_EXTS:
+            if os.path.splitext(name)[1].lower() not in UPLOAD_EXTS | {".json"} and classify.media_kind(name)[0] is None:
                 counts["skipped"] += 1
                 continue
             local = os.path.join(tmp, name)
@@ -94,11 +103,7 @@ def import_upload(files: List[UploadFile] = File(...)):
             if status == "imported":
                 counts["imported"] += 1
                 imported.append(result)
-                if result.get("kind") == "video" and result.get("id"):
-                    try:
-                        thumbs.ensure_thumb(result["id"], result["rel_path"], "video", 384)
-                    except Exception:
-                        pass
+                _poster(result)
             elif status == "duplicate":
                 counts["duplicates"] += 1
                 imported.append({"id": result.get("media_id")})

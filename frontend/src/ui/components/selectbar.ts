@@ -6,6 +6,7 @@ import { iconEl, type IconName } from "../icons.js";
 import { openModal } from "../modal.js";
 import { toast } from "../toast.js";
 import { unlockAlbumFlow } from "./albums.js";
+import { confirmVaultMove } from "./vaultmove.js";
 
 export interface ContextAction {
   label: string;
@@ -54,6 +55,7 @@ export function mountSelectBar(host: HTMLElement): void {
 
   hideBtn.addEventListener("click", async () => {
     const ids = [...state.selection];
+    if (!(await confirmVaultMove(ids, "Hiding"))) return;
     for (const id of ids) {
       await api(`/media/${id}/hide`, { method: "POST" });
       dropFromCaches(id);
@@ -65,6 +67,7 @@ export function mountSelectBar(host: HTMLElement): void {
 
   trashBtn.addEventListener("click", async () => {
     const ids = [...state.selection];
+    if (!(await confirmVaultMove(ids, "Deleting"))) return;
     for (const id of ids) {
       await api(`/media/${id}/trash`, { method: "POST" });
       dropFromCaches(id);
@@ -96,6 +99,7 @@ export function addToAlbumFlow(ids: number[], after?: () => void): void {
         h("div", { class: "list-main" }, h("div", { class: "list-title" }, album.name)),
       );
       row.addEventListener("click", async () => {
+        if (album.is_private && !(await confirmVaultMove(ids, "Adding to a private album"))) return;
         const send = async () =>
           api(`/albums/${album.id}/items`, { method: "POST", body: JSON.stringify({ media_ids: ids }) }, album.id);
         try {

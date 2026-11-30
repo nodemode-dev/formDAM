@@ -12,6 +12,7 @@ import { toast } from "../toast.js";
 import { tileHooks } from "./grid.js";
 import { selectbarExtras } from "./selectbar.js";
 import { viewerHooks } from "./viewer.js";
+import { offerFlatten } from "./flatten.js";
 
 interface Template { id: number; name: string; fields: Record<string, string> }
 interface Workflow { id: number; name: string; steps: Array<Record<string, unknown>> }
@@ -135,6 +136,21 @@ export async function fileInfoFlow(ids: number[]): Promise<void> {
   modal.body.append(body, h("div", { class: "modal-foot" }, tplSel, saveTpl, h("span", { class: "head-spacer" }), cancel, save), auto.wrap);
 }
 
+function runExport(ids: number[], dest: string, options: Record<string, unknown>): void {
+  void api<{ job_id: string; dest: string }>("/export", { method: "POST", body: JSON.stringify({ ids, dest, options }) }).then((res) => {
+    toast(`Exporting ${countFmt(ids.length)} item${ids.length === 1 ? "" : "s"}...`);
+    pollJob(res.job_id, (job) => {
+      toast(`Exported ${countFmt(job.counts.exported ?? 0)} to ${res.dest}${job.counts.skipped ? ` (${countFmt(job.counts.skipped)} skipped)` : ""}`);
+      const waiting = job.flattenable ?? [];
+      if (waiting.length && !options.flatten_pdfs) {
+        void offerFlatten(waiting).then((yes) => {
+          if (yes) runExport(waiting.map((item) => item.id), dest, { ...options, flatten_pdfs: true });
+        });
+      }
+    });
+  }).catch((err) => toast((err as Error).message, "error"));
+}
+
 export function exportFlow(ids: number[]): void {
   const modal = openModal(`Export ${countFmt(ids.length)} Item${ids.length === 1 ? "" : "s"}`, 560);
   const original = check("Export unmodified originals (no edits, original format)", false);
@@ -169,10 +185,8 @@ export function exportFlow(ids: number[]): void {
       original: original.input.checked, format: format.value, quality: Number(quality.value), size: size.value, px: Number(px.value),
       naming: naming.value || "{name}", subfolder: sub.value, metadata: meta.value, location: location.input.checked, sidecar: sidecar.input.checked,
     };
-    const res = await api<{ job_id: string; dest: string }>("/export", { method: "POST", body: JSON.stringify({ ids, dest, options }) });
     modal.close();
-    toast(`Exporting ${countFmt(ids.length)} item${ids.length === 1 ? "" : "s"}...`);
-    pollJob(res.job_id, (job) => toast(`Exported ${countFmt(job.counts.exported ?? 0)} to ${res.dest}${job.counts.skipped ? ` (${countFmt(job.counts.skipped)} skipped)` : ""}`));
+    runExport(ids, dest, options);
   });
   modal.body.append(original.wrap, lossy, sizeRow,
     field("File Name", naming), h("div", { class: "field-hint" }, "Tokens: {name} {seq:3} {date:%Y-%m-%d} {camera} {place} {title} {rating} {custom}"),
