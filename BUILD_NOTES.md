@@ -1,5 +1,9 @@
 # formDAM build notes
 
+## v1.33.0 (2026-11-30) · long right-click menus stay in the window and show a more-below hint
+
+A right-click menu, or any menu opened at a point or under a toolbar button, is at most three quarters of the window tall, never starts above the window top, and scrolls the rest; a fade and a small pill at its bottom show while rows remain below. Before, a menu taller than the window started above it and its first rows could not be reached. It still opens at the pointer. This release also carries everything merged since 1.32.4: audio, Form projects, documents, 3D models and design resources in the library, clean PDF copies, referenced originals moving into the vault, plain-copy cleanup and the third-party notices. Detail in `frontend/HASHOUT_LOG.md`.
+
 ## v1.32.4 (2026-11-27) · the Linux AppImage is built
 
 1.32.3 still shipped the deb alone. Its AppImage step looked for the engine's missing libraries before the step ran, found none, and so changed nothing; the library only goes missing once the AppImage tool has moved a file that needs it. `setup/build_linux_app` now shows the tool every library folder of the engine. A full Linux build of this script made the AppImage, and the engine inside it passes its self-check. Nothing in the app, the engine or the macOS and Windows builds changed from 1.32.0. Detail in `src-tauri/HASHOUT_LOG.md`.
