@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Set, Tuple
 sys.dont_write_bytecode = True
 
 import notices_crates  # noqa: E402
+import notices_vendored  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(REPO, "THIRD-PARTY-NOTICES.txt")
@@ -287,6 +288,19 @@ def _previous() -> List[Section]:
         return parse(handle.read())
 
 
+def fill_vendored(sections: List[Section], index: Optional[Dict] = None) -> List[Section]:
+    index = notices_vendored.load_index() if index is None else index
+    filled = []
+    for section in sections:
+        package = None if section.files else notices_vendored.lookup(index, section.kind, section.name, section.version)
+        if package is None:
+            filled.append(section)
+            continue
+        filled.append(Section(section.kind, section.name, section.version, section.licence, section.source,
+                              notices_vendored.files(package), notices_vendored.note(section.kind, package)))
+    return filled
+
+
 def generate(offline: bool) -> List[Section]:
     missing: Set[str] = set()
     closure = python_closure(requirement_roots(), missing)
@@ -296,13 +310,14 @@ def generate(offline: bool) -> List[Section]:
     kept = [s for s in _previous() if s.kind == "python" and s.name not in closure]
     for section in kept:
         print(f"kept from the previous file (not installed here): {section.name} {section.version}", file=sys.stderr)
-    return [runtime_section(), *current, *kept, *npm_sections(), *crate_sections(offline), ffmpeg_section()]
+    return fill_vendored([runtime_section(), *current, *kept, *npm_sections(), *crate_sections(offline), ffmpeg_section()])
 
 
 def check() -> List[str]:
     if not os.path.isfile(OUT):
         return [f"{os.path.relpath(OUT, REPO)} is missing"]
-    listed = {(s.kind, s.name, s.version) for s in _previous()}
+    previous = _previous()
+    listed = {(s.kind, s.name, s.version) for s in previous}
     python = {name: version for kind, name, version in listed if kind == "python"}
     problems: List[str] = []
     roots = requirement_roots()
@@ -315,6 +330,9 @@ def check() -> List[str]:
     problems += _compare("npm", {(n, m["version"]) for n, m in npm_production(os.path.join(REPO, "frontend", "package-lock.json"))}, listed)
     problems += _compare("crate", set(notices_crates.locked_crates(os.path.join(REPO, "src-tauri"))), listed)
     problems += _compare("binary", {("ffmpeg", ffmpeg_section().version)}, listed)
+    index = notices_vendored.load_index()
+    problems += [f"{s.kind} {s.name} {s.version} has a vendored licence text but the notices carry none"
+                 for s in previous if not s.files and notices_vendored.lookup(index, s.kind, s.name, s.version)]
     if not any(kind == "runtime" for kind, _name, _version in listed):
         problems.append("the Python runtime has no notice")
     return problems

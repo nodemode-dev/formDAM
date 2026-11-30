@@ -1,0 +1,7 @@
+Upstream licence files for this package, fetched from its source repository.
+Repository: https://github.com/ronaldoussoren/pyobjc
+Ref: v13.1
+Package folder in the repository: pyobjc-core
+Ref source: release tag v13.1
+Files:
+  License.txt: https://github.com/ronaldoussoren/pyobjc/blob/v13.1/pyobjc-core/License.txt
