@@ -14,7 +14,7 @@ def tracked(path):
 
 def test_every_icon_generation_writes_outside_the_tracked_icons():
     calls = []
-    for script in sorted((REPO / "setup").iterdir()):
+    for script in sorted(p for p in (REPO / "setup").iterdir() if p.is_file()):
         for line in script.read_text(encoding="utf-8", errors="replace").splitlines():
             match = ICON_CALL.search(line)
             if match:

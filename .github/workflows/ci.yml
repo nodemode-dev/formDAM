@@ -128,6 +128,7 @@ jobs:
         run: |
           for f in formDAM build_app backend/oc_install backend/boot_backend frontend/oc_install frontend/boot_frontend setup/*; do
             case "$f" in *.bat|*.py) continue ;; esac
+            [ -f "$f" ] || continue
             bash -n "$f"
           done
       - name: No em dash or emoji in tracked markdown
