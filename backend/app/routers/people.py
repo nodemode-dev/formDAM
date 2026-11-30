@@ -21,7 +21,7 @@ class RenameIn(BaseModel):
 @router.get("/people/status")
 def people_status():
     info = facesvc.status()
-    pending = q1("SELECT COUNT(*) AS n FROM media WHERE face_state=0 AND trashed_ts IS NULL")["n"]
+    pending = q1("SELECT COUNT(*) AS n FROM media WHERE face_state=0 AND trashed_ts IS NULL AND kind IN ('image','video')")["n"]
     info["pending_media"] = pending
     active = jobs.running("faces")
     info["job"] = active

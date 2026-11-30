@@ -8,6 +8,7 @@ import { iconEl } from "../icons.js";
 import { patchList, setText } from "../keyed.js";
 import { promptText } from "../prompt.js";
 import { toast } from "../toast.js";
+import { offerFlatten } from "./flatten.js";
 import { tileHooks } from "./grid.js";
 import { pickFolder } from "./outputs.js";
 import { selectbarExtras } from "./selectbar.js";
@@ -19,8 +20,27 @@ export async function galleryFlow(ids: number[]): Promise<void> {
   if (!title) return;
   const dest = await pickFolder("Save the gallery in");
   if (!dest) return;
-  const res = await api<{ job_id: string }>("/packages/gallery", { method: "POST", body: JSON.stringify({ ids, title, dest }) });
-  pollJob(res.job_id, (job) => toast(`Web gallery written with ${countFmt(job.counts.written ?? 0)} item${(job.counts.written ?? 0) === 1 ? "" : "s"}${job.counts.skipped ? `, ${countFmt(job.counts.skipped)} private or unreadable skipped` : ""}`));
+  writeGallery(ids, title, dest, false);
+}
+
+function writeGallery(ids: number[], title: string, dest: string, flatten: boolean): void {
+  void api<{ job_id: string }>("/packages/gallery", { method: "POST", body: JSON.stringify({ ids, title, dest, flatten_pdfs: flatten }) }).then((res) => {
+    pollJob(res.job_id, (job) => {
+      const waiting = job.flattenable ?? [];
+      if (job.phase === "error" && waiting.length && !flatten) {
+        void offerFlatten(waiting).then((yes) => {
+          if (yes) writeGallery(ids, title, dest, true);
+          else toast("No gallery was written");
+        });
+        return;
+      }
+      if (job.phase === "error") {
+        toast(job.error || "The gallery could not be written", "error");
+        return;
+      }
+      toast(`Web gallery written with ${countFmt(job.counts.written ?? 0)} item${(job.counts.written ?? 0) === 1 ? "" : "s"}${job.counts.skipped ? `, ${countFmt(job.counts.skipped)} private or unreadable skipped` : ""}`);
+    });
+  }).catch((err) => toast((err as Error).message, "error"));
 }
 
 async function moveLibrary(ids: number[], shared: boolean): Promise<void> {

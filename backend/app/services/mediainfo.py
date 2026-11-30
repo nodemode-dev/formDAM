@@ -2,7 +2,7 @@ import json
 import os
 import subprocess
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from PIL import ExifTags, Image, ImageOps
 
@@ -30,38 +30,73 @@ def image_meta(path: str) -> Tuple[Optional[int], Optional[int], Optional[float]
         return None, None, None
 
 
-def video_meta(path: str) -> Tuple[Optional[int], Optional[int], Optional[float], Optional[float]]:
-    probe = ffprobe_path()
-    if not probe:
-        return None, None, None, None
+def probe(path: str) -> Optional[Dict[str, Any]]:
+    binary = ffprobe_path()
+    if not binary:
+        return None
     try:
         raw = subprocess.run(
-            [probe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path],
+            [binary, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", path],
             capture_output=True, timeout=20, check=True,
         ).stdout
         data = json.loads(raw or b"{}")
     except Exception:
-        return None, None, None, None
-    width = height = None
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def is_cover(stream: Dict[str, Any]) -> bool:
+    return bool((stream.get("disposition") or {}).get("attached_pic"))
+
+
+def picture_stream(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     for stream in data.get("streams", []):
-        if stream.get("codec_type") == "video":
-            width = stream.get("width")
-            height = stream.get("height")
-            break
-    fmt = data.get("format", {})
-    duration = None
+        if stream.get("codec_type") == "video" and not is_cover(stream):
+            return stream
+    return None
+
+
+def has_audio_stream(data: Dict[str, Any]) -> bool:
+    return any(stream.get("codec_type") == "audio" for stream in data.get("streams", []))
+
+
+def _duration(data: Dict[str, Any]) -> Optional[float]:
     try:
-        duration = float(fmt.get("duration"))
+        return float((data.get("format") or {}).get("duration"))
     except (TypeError, ValueError):
-        duration = None
-    created = None
-    tag = (fmt.get("tags") or {}).get("creation_time")
-    if tag:
-        try:
-            created = datetime.fromisoformat(str(tag).replace("Z", "+00:00")).astimezone(timezone.utc).timestamp()
-        except ValueError:
-            created = None
-    return width, height, duration, created
+        return None
+
+
+def _created(data: Dict[str, Any]) -> Optional[float]:
+    tag = ((data.get("format") or {}).get("tags") or {}).get("creation_time")
+    if not tag:
+        return None
+    try:
+        return datetime.fromisoformat(str(tag).replace("Z", "+00:00")).astimezone(timezone.utc).timestamp()
+    except ValueError:
+        return None
+
+
+def video_meta(path: str) -> Tuple[Optional[int], Optional[int], Optional[float], Optional[float]]:
+    data = probe(path)
+    if data is None:
+        return None, None, None, None
+    stream = picture_stream(data) or {}
+    return stream.get("width"), stream.get("height"), _duration(data), _created(data)
+
+
+def sound_only(path: str) -> bool:
+    data = probe(path)
+    return data is not None and picture_stream(data) is None and has_audio_stream(data)
+
+
+def audio_meta(path: str) -> Tuple[Optional[float], Optional[float]]:
+    data = probe(path)
+    if data is not None:
+        return _duration(data), _created(data)
+    from . import audiometa
+
+    return audiometa.wave_fields(path).get("duration"), None
 
 
 def fs_created(path: str) -> Tuple[float, str]:

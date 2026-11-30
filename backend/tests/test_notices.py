@@ -19,7 +19,7 @@ def load_notices(monkeypatch):
 def test_engine_serves_the_bundled_third_party_notices(client):
     res = client.get("/api/notices", headers=HEADERS)
     assert res.status_code == 200 and res.headers["content-type"].startswith("text/plain")
-    for line in ("runtime: python ", "python: fastapi 0.121.1", "crate: tauri ", "binary: ffmpeg "):
+    for line in ("runtime: python ", "python: fastapi 0.121.1", "python: pypdf 7.2.0", "npm: lottie-web 5.12.2", "crate: tauri ", "binary: ffmpeg "):
         assert line in res.text
 
 

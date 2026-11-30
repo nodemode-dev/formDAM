@@ -336,9 +336,11 @@ const RULE_FIELDS: Array<[string, string]> = [
   ["album", "Album"], ["date", "Date"], ["recent_days", "In the last (days)"], ["filename", "Filename"],
   ["title", "Title"], ["caption", "Caption"], ["camera", "Camera"], ["lens", "Lens"], ["place", "Place"],
   ["text", "Text in photo"], ["subject", "Subject"], ["visual", "Looks like"], ["iso", "ISO"], ["aperture", "Aperture"], ["focal", "Focal length"],
+  ["app", "Form app"], ["format", "File format"], ["pages", "Pages or frames"],
 ];
 const FLAG_VALUES: Array<[string, string]> = [
-  ["favorite", "Favorite"], ["photo", "Photo"], ["video", "Video"], ["raw", "RAW"], ["live", "Live Photo"],
+  ["favorite", "Favorite"], ["photo", "Photo"], ["video", "Video"], ["audio", "Audio"], ["project", "Form project"], ["sequence", "Image sequence"], ["camera_raw_video", "Camera raw video"], ["document", "Document"], ["model", "3D model"], ["resource", "Design resource"], ["font", "Font"], ["lut", "Colour LUT"],
+  ["caption", "Captions"], ["palette", "Palette"], ["lottie", "Lottie animation"], ["raw", "RAW"], ["live", "Live Photo"],
   ["panorama", "Panorama"], ["selfie", "Selfie"], ["portrait", "Portrait"], ["slomo", "Slo-mo"], ["burst", "Burst"],
   ["screenshot", "Screenshot"], ["screen_recording", "Screen Recording"], ["edited", "Edited"], ["rejected", "Rejected"],
   ["located", "Has location"], ["not_located", "No location"], ["not_in_album", "Not in an album"],
@@ -400,8 +402,8 @@ export function ruleEditor(rules: QueryRule[], onChange: () => void): HTMLElemen
 
   function opControl(rule: QueryRule): HTMLElement {
     const f = rule.field;
-    const opts = ["rating", "iso", "aperture", "focal"].includes(f) ? NUM_OPS
-      : ["filename", "title", "caption", "camera", "lens", "place", "text"].includes(f) ? TEXT_OPS
+    const opts = ["rating", "iso", "aperture", "focal", "pages"].includes(f) ? NUM_OPS
+      : ["filename", "title", "caption", "camera", "lens", "place", "text", "app", "format"].includes(f) ? TEXT_OPS
       : ["date", "recent_days"].includes(f) ? [["=", "is"] as [string, string]] : IS_OPS;
     const sel = select(opts, rule.op ?? opts[0][0]);
     rule.op = sel.value;
@@ -532,7 +534,7 @@ export async function moveAlbumFlow(albumId: number): Promise<void> {
 export function openQuickFilters(anchor: HTMLElement): void {
   const rect = anchor.getBoundingClientRect();
   const flags: Array<[string, string]> = [
-    ["favorite", "Favorites"], ["photo", "Photos"], ["video", "Videos"], ["edited", "Edited"], ["raw", "RAW"],
+    ["favorite", "Favorites"], ["photo", "Photos"], ["video", "Videos"], ["audio", "Audio"], ["project", "Form projects"], ["edited", "Edited"], ["raw", "RAW"],
     ["not_rejected", "Hide rejected"], ["located", "With location"], ["has_keywords", "With keywords"], ["not_in_album", "Not in an album"],
   ];
   const libs = ["personal_library", "shared_library"];

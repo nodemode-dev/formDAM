@@ -4,7 +4,7 @@ import shutil
 import threading
 import time
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import originals_dir
 from ..db import ex, q1
@@ -24,20 +24,43 @@ def sha256_of(path: str) -> str:
     return digest.hexdigest()
 
 
-def gather_media(root: str) -> List[str]:
-    found: List[str] = []
+def gather_items(root: str) -> List[Any]:
+    from . import sequences
+
+    found: List[Any] = []
     if os.path.isfile(root):
         kind, _ = classify.media_kind(os.path.basename(root))
-        return [root] if kind else []
+        return [root] if kind or _lottie_json(root) else []
     for base, dirs, names in os.walk(root):
         dirs[:] = [d for d in dirs if not d.startswith(".")]
-        for name in names:
-            if name.startswith("."):
-                continue
+        visible = sorted(name for name in names if not name.startswith("."))
+        groups, singles = sequences.group(base, visible)
+        found.extend(groups)
+        for name in singles:
             kind, _ = classify.media_kind(name)
-            if kind:
+            if kind or _lottie_json(os.path.join(base, name)):
                 found.append(os.path.join(base, name))
     return found
+
+
+def _lottie_json(path: str) -> bool:
+    if not path.lower().endswith(".json"):
+        return False
+    from . import lottieres
+
+    return lottieres.sniff(path)
+
+
+def gather_media(root: str) -> List[str]:
+    return [item for item in gather_items(root) if isinstance(item, str)]
+
+
+def import_item(item: Any, move: bool = False, reference: bool = False) -> Dict[str, Any]:
+    from . import sequences
+
+    if isinstance(item, sequences.FrameSequence):
+        return sequences.import_sequence(item, move=move)
+    return import_one(item, move=move, reference=reference)
 
 
 def _dest_for(created_ts: float, name: str) -> str:
@@ -53,9 +76,12 @@ def _dest_for(created_ts: float, name: str) -> str:
     return candidate
 
 
-def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[str, Any]:
+def import_one(path: str, move: bool = False, reference: bool = False,
+               as_kind: Optional[Tuple[str, str, str]] = None) -> Dict[str, Any]:
     name = os.path.basename(path)
-    kind, mime = classify.media_kind(name)
+    if as_kind is None and _lottie_json(path):
+        as_kind = classify.LOTTIE_JSON
+    kind, mime = (as_kind[0], as_kind[1]) if as_kind else classify.media_kind(name)
     if not kind:
         return {"status": "skipped-kind"}
     size = os.path.getsize(path)
@@ -66,10 +92,18 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
     width = height = None
     duration = None
     exif_ts = None
-    if kind == "image":
+    if classify.is_file_kind(kind):
+        pass
+    elif kind == "image":
         width, height, exif_ts = mediainfo.image_meta(path)
+    elif kind == "audio":
+        duration, exif_ts = mediainfo.audio_meta(path)
+    elif classify.is_camera_raw_video(name):
+        pass
     else:
         width, height, duration, exif_ts = mediainfo.video_meta(path)
+        if width is None and mediainfo.sound_only(path):
+            kind, mime = "audio", classify.audio_only_mime(name)
     if exif_ts:
         created_ts, created_src = exif_ts, "exif"
     else:
@@ -95,6 +129,15 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
     )
     if reference:
         ex("UPDATE media SET referenced=1 WHERE id=?", (media_id,))
+    ex("UPDATE media SET preview_state=? WHERE id=?", (0 if classify.is_file_kind(kind) else 1, media_id))
+    if kind not in classify.VISUAL_KINDS or classify.is_camera_raw_video(name):
+        ex("UPDATE media SET face_state=2, clip_state=2, ocr_text='' WHERE id=?", (media_id,))
+    if classify.is_camera_raw_video(name):
+        ex("UPDATE media SET subkind='camera_raw' WHERE id=?", (media_id,))
+    if classify.is_file_kind(kind):
+        subkind = as_kind[2] if as_kind else classify.subkind_of(name)
+        app = subkind if kind == "project" else None
+        ex("UPDATE media SET subkind=?, app_id=?, preview_state=0 WHERE id=?", (subkind, app, media_id))
     batch_id = getattr(_batch, "id", None)
     if batch_id:
         ex("UPDATE media SET batch_id=? WHERE id=?", (batch_id, media_id))
@@ -111,6 +154,10 @@ def import_one(path: str, move: bool = False, reference: bool = False) -> Dict[s
         xmpsvc.import_sidecar(media_id, path, dest)
     except Exception:
         pass
+    if classify.is_file_kind(kind):
+        from . import assetwork
+
+        assetwork.kick()
     return {"status": "imported", "media_id": media_id, "id": media_id, "kind": kind, "rel_path": rel}
 
 

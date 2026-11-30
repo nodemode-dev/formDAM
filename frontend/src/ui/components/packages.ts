@@ -7,8 +7,9 @@ import { patchList, setText } from "../keyed.js";
 import { openModal, textField } from "../modal.js";
 import { toast } from "../toast.js";
 import { pickFolder } from "./outputs.js";
+import { offerFlatten } from "./flatten.js";
 
-interface Job { phase: string; error?: string; counts: Record<string, number>; path?: string; album_id?: number | null; stack_id?: number | null }
+interface Job { phase: string; error?: string; counts: Record<string, number>; path?: string; album_id?: number | null; stack_id?: number | null; flattenable?: Array<{ id: number; name: string }> }
 interface PackageRow { id: number; direction: "in" | "out"; kind: string; title: string; count: number; sender: string | null; path: string | null; created_ts: number; exists: boolean; album_id: number | null }
 interface Note { id: string; author: string; text: string; ts: number; mine: number }
 
@@ -112,11 +113,16 @@ export async function packageFlow(ids: number[], album?: { id: number; name: str
     create.setAttribute("disabled", "true");
     setText(create, "Encrypting...");
     try {
-      const res = await api<{ job_id: string }>("/packages", { method: "POST", body: JSON.stringify({
-        ids, album_id: album?.id ?? null, title: title.input.value.trim(), password: password.input.value,
-        dest: dest.input.value.trim() || "~/Desktop", include_location: location.input.checked, add_as: addAs.get(),
-      }) });
-      const job = await waitJob(res.job_id);
+      const send = async (flatten: boolean) => {
+        const res = await api<{ job_id: string }>("/packages", { method: "POST", body: JSON.stringify({
+          ids, album_id: album?.id ?? null, title: title.input.value.trim(), password: password.input.value,
+          dest: dest.input.value.trim() || "~/Desktop", include_location: location.input.checked, add_as: addAs.get(),
+          flatten_pdfs: flatten,
+        }) });
+        return waitJob(res.job_id);
+      };
+      let job = await send(false);
+      if (job.phase !== "done" && job.flattenable?.length && (await offerFlatten(job.flattenable))) job = await send(true);
       if (job.phase !== "done") throw new Error(job.error || "The package could not be made");
       const rows = await api<{ packages: PackageRow[] }>("/packages");
       const made = rows.packages.find((p) => p.direction === "out" && p.path === job.path);

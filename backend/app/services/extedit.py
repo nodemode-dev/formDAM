@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import threading
@@ -5,7 +6,7 @@ import time
 from typing import Any, Callable, Dict, Optional
 
 from ..config import library_root
-from ..db import q1, reset_thread_conn
+from ..db import q, q1, reset_thread_conn
 from . import decode, editsvc, filesvc, libraryfs
 
 POLL_S = 1.5
@@ -32,6 +33,20 @@ def external_path(state: Dict[str, Any]) -> Optional[str]:
         return None
     path = os.path.join(edits_dir(), name)
     return path if os.path.isfile(path) else None
+
+
+def files_in_use(media_id: int) -> set:
+    names = set()
+    for row in q("SELECT edit_json FROM media WHERE id<>? AND edit_json LIKE '%external%'", (media_id,)):
+        try:
+            state = json.loads(row["edit_json"]) or {}
+        except ValueError:
+            continue
+        ext = state.get("external") if isinstance(state, dict) else None
+        name = os.path.basename(str((ext or {}).get("file") or "")) if isinstance(ext, dict) else ""
+        if name:
+            names.add(name)
+    return names
 
 
 def _working_copy(row) -> str:

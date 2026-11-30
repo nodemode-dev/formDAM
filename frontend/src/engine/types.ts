@@ -1,10 +1,14 @@
+export type MediaKind = "image" | "video" | "audio" | "project" | "document" | "model" | "resource" | "sequence";
+
+export type AssetFacts = Record<string, unknown>;
+
 export interface Media {
   id: number;
   sha256: string;
   rel_path: string;
   name: string;
   size: number;
-  kind: "image" | "video";
+  kind: MediaKind;
   mime: string;
   width: number | null;
   height: number | null;
@@ -57,6 +61,22 @@ export interface Media {
   caption?: string | null;
   alt_text?: string | null;
   edit_json?: string | null;
+  audio_codec?: string | null;
+  sample_rate?: number | null;
+  channels?: number | null;
+  bit_depth?: number | null;
+  bitrate?: number | null;
+  artist?: string | null;
+  album_title?: string | null;
+  genre?: string | null;
+  track?: string | null;
+  release_year?: number | null;
+  has_cover?: number;
+  subkind?: string | null;
+  app_id?: string | null;
+  pages?: number | null;
+  preview_state?: number;
+  asset?: AssetFacts;
   edited_ts?: number | null;
   trim_in?: number | null;
   trim_out?: number | null;
@@ -144,6 +164,7 @@ export interface JobState {
   phase: "running" | "done" | "error";
   counts: Record<string, number>;
   error: string;
+  flattenable?: Array<{ id: number; name: string }>;
 }
 
 export interface DupSet {
@@ -158,6 +179,12 @@ export interface LibrarySummary {
   total: number;
   photos: number;
   videos: number;
+  audio: number;
+  projects?: number;
+  documents?: number;
+  models?: number;
+  resources?: number;
+  sequences?: number;
   screenshots: number;
   screenrecs: number;
   favorites: number;
@@ -174,6 +201,12 @@ export type FilterName =
   | "favorites"
   | "photos"
   | "videos"
+  | "audio"
+  | "projects"
+  | "documents"
+  | "models"
+  | "resources"
+  | "sequences"
   | "screenshots"
   | "screenrecs"
   | "not_in_album"

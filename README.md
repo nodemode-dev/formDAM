@@ -65,7 +65,7 @@
       <img src="docs/images/formDAM-viewer.webp" alt="The viewer open on a Venice waterfront photo with the info panel showing rating, labels, keywords, location and camera data" width="100%">
       <br><sub>The viewer with its info panel.</sub>
       <h3>Look closely, organize fast</h3>
-      Full-size photos and video with ratings, colour labels, keywords, location and exposure beside them. Everything works from the keyboard.
+      Full-size photos, video and audio with ratings, colour labels, keywords, location and exposure beside them. Everything works from the keyboard.
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/formDAM-editor.webp" alt="The editor with the Adjust tab: lens corrections, light, colour, black and white and detail sliders beside a Venice photo" width="100%">
@@ -98,10 +98,19 @@
     </td>
     <td width="33%" valign="top">
       <h4>Formats</h4>
-      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, 23 camera RAW extensions, video via ffmpeg · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
+      Opens: JPEG, PNG, WebP, TIFF, HEIC and HEIF, PSD, TGA, ICO, JPEG 2000, SVG, 23 camera RAW extensions, EXR, HDR, DPX, PSB (embedded preview without ffmpeg) and JPEG XL (when ffmpeg has it) via ffmpeg, video via ffmpeg including MXF, MPEG, WMV, FLV and Ogg (played through a converted copy when the window cannot play them), R3D and BRAW as catalogue entries only, numbered EXR and DPX frames, and PNG and TIFF frames with four-digit numbers and one size, as one image sequence, audio (MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, CAF, WMA) via ffmpeg, WAV also without it, Form app project files (preview, manifest and Open in the app), fonts (OTF, TTF, WOFF, WOFF2) with a specimen, colour LUTs (.cube, .3dl) as a before and after, captions (SRT, VTT), ASE palettes and Lottie animations (JSON and .lottie), documents (PDF with page images, DOCX, PPTX, XLSX, CSV, Markdown, TXT, RTF, IDML) with full-text search, 3D models (GLB and glTF, OBJ, STL, PLY, text USD and USDZ drawn and turnable; STEP and IGES as point clouds; FBX, binary USD and Alembic catalogued) · Saves: JPEG, HEIC, PNG, TIFF, WebP · Sidecars: XMP
     </td>
   </tr>
 </table>
+
+## Vault, sharing and files added in place
+
+- **Hidden, Recently Deleted and private albums** are encrypted at rest in the library's vault folder.
+- **Files added in place** (Add in place on import) stay in their own folders until you hide, delete or make one private. formDAM then asks first, encrypts the original into the vault, checks the encrypted copy against it and only then removes the plain file from its folder. A sidecar formDAM wrote goes with it.
+- **Restoring** puts the file back where it was, or beside that place under a new name when the place is taken.
+- **Delete forever** of a file added in place gives the file back to its original place rather than destroying it, because formDAM never deletes a file it was only pointed at. While the vault is locked such an item stays in Recently Deleted until it can be given back.
+- **Plain copies from older versions:** before this change, protecting a file added in place copied it into the library and left the original where it was. After the upgrade, formDAM scans the folders it has imported from or browsed (not the whole disk) for files that match protected items by their SHA-256. Settings > Vault & Keychain lists what it found, and each file moves into the vault (the same check, then removal) or is ignored only when you choose. Scan Again repeats the search.
+- **Sharing without location:** exports, packages and web galleries rebuild a PDF without its metadata. When a PDF holds something formDAM cannot rebuild safely, it asks whether to flatten it instead: every page becomes a 150 dpi picture in a new PDF with no metadata, so its text can no longer be selected or searched. Nothing is flattened unless you agree; the API and automation flatten only when a request sets `flatten_pdfs`.
 
 ## Under the hood
 
@@ -124,7 +133,7 @@ All FormDAM builds are compiled and released from [FormCompiler](https://github.
 
 Prefer it in your browser, or want to contribute? Run the web UI straight from this repo.
 
-**Requires:** Python 3.10+, Node 20.19 or 22.12+. `ffmpeg` on PATH is optional and adds video thumbnails and video scanning. The desktop app, when no ffmpeg is installed, downloads its own LGPL build on first run, from the `formai-binaries` release first and the older `formcut-binaries` address second, and installs nothing that does not match the recorded SHA-256; a source run does not download it unless `FORM_FFMPEG_AUTO=1` is set.
+**Requires:** Python 3.10+, Node 20.19 or 22.12+. `ffmpeg` on PATH is optional and adds video thumbnails, video scanning, audio tags, cover art, waveforms for formats other than WAV, and playback of audio formats the window cannot play itself. The desktop app, when no ffmpeg is installed, downloads its own LGPL build on first run, from the `formai-binaries` release first and the older `formcut-binaries` address second, and installs nothing that does not match the recorded SHA-256; a source run does not download it unless `FORM_FFMPEG_AUTO=1` is set.
 
 ```sh
 git clone git@github.com:nodemode-dev/formDAM.git

@@ -6,8 +6,9 @@ from typing import Any, Dict, List, Optional
 
 from ..config import cache_dir
 from ..db import q1
-from . import thumbs
+from . import classify, thumbs
 
+FLATTEN_MARK = "flatten"
 SHAREABLE = "m.trashed_ts IS NULL AND m.private=0 AND m.hidden=0 AND m.live_of IS NULL"
 
 
@@ -24,18 +25,92 @@ def _shareable_ids(ids: List[int]) -> List[int]:
 
 
 
-def download_path(share, media_id: int) -> Optional[str]:
+def _timed_variants(row, strip: bool) -> List[List[str]]:
+    if row["kind"] != "audio":
+        tail = ["-map_metadata", "-1"] if strip else []
+        return [["-map", "0:v:0", "-map", "0:a?", "-dn", "-c", "copy", *tail]]
+    if not strip:
+        return [["-map", "0:a:0", "-map", "1:v?", "-dn", "-c", "copy"]]
+    from .packagesvc import audio_clean_streams
+
+    return [[*streams, "-dn", "-map_metadata", "-1"] for streams in audio_clean_streams(cover_input=1)]
+
+
+def _cut_timed(ff: str, row, src: str, tmp: str, strip: bool) -> bool:
+    head = [ff, "-y", "-v", "error"]
+    if row["trim_in"] is not None:
+        head += ["-ss", f"{float(row['trim_in']):.3f}"]
+    if row["trim_out"] is not None:
+        head += ["-to", f"{float(row['trim_out']):.3f}"]
+    head += ["-i", src]
+    if row["kind"] == "audio":
+        head += ["-i", src]
+    for variant in _timed_variants(row, strip):
+        done = subprocess.run([*head, *variant, tmp], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=600)
+        if done.returncode == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+            return True
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    return False
+
+
+def _refusal(row, flatten: bool) -> str:
+    tag = "flat" if flatten else "noloc"
+    return os.path.join(cache_dir(), "share", f"{row['id']}_{row['sha256'][:12]}_{tag}.refused")
+
+
+def flattenable(row) -> bool:
+    try:
+        with open(_refusal(row, False), "r", encoding="utf-8") as handle:
+            return handle.read() == FLATTEN_MARK
+    except OSError:
+        return False
+
+
+def file_download(row, src: str, keep_location: bool, flatten: bool = False) -> Optional[str]:
+    from . import filestrip
+
+    if not os.path.isfile(src):
+        return None
+    if keep_location:
+        return src
+    folder = os.path.join(cache_dir(), "share")
+    os.makedirs(folder, exist_ok=True)
+    tag = "flat" if flatten else "noloc"
+    out = os.path.join(folder, f"{row['id']}_{row['sha256'][:12]}_{tag}{os.path.splitext(row['name'])[1].lower()}")
+    refused = _refusal(row, flatten)
+    if os.path.isfile(refused):
+        return None
+    if not os.path.isfile(out):
+        tmp = f"{out}.part"
+        try:
+            filestrip.strip_file(row, src, tmp, flatten=flatten)
+        except (filestrip.LocationRemains, OSError, ValueError) as exc:
+            with open(refused, "w", encoding="utf-8") as handle:
+                handle.write(FLATTEN_MARK if isinstance(exc, filestrip.FlattenAvailable) else "")
+            return None
+        os.replace(tmp, out)
+    return out
+
+
+def download_path(share, media_id: int, flatten: bool = False) -> Optional[str]:
     from . import libraryfs
 
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     src = libraryfs.abs_path(row["rel_path"])
-    trimmed = row["kind"] == "video" and (row["trim_in"] is not None or row["trim_out"] is not None)
+    if classify.is_file_kind(row["kind"]):
+        return file_download(row, src, bool(share["include_location"]) and not row["location_hidden"], flatten)
+    timed = row["kind"] in ("video", "audio")
+    trimmed = timed and (row["trim_in"] is not None or row["trim_out"] is not None)
     if share["include_location"] and not row["location_hidden"] and not row["edit_json"] and not trimmed:
         return src
     folder = os.path.join(cache_dir(), "share")
     os.makedirs(folder, exist_ok=True)
     stamp = hashlib.sha1(f"{row['edit_json'] or ''}|{row['edited_ts'] or 0}|{share['include_location']}|{row['location_hidden']}|{row['trim_in']}|{row['trim_out']}".encode()).hexdigest()[:12]
-    if row["kind"] == "video":
+    if timed:
         out = os.path.join(folder, f"{media_id}_{stamp}{os.path.splitext(row['name'])[1].lower() or '.mp4'}")
         if not os.path.isfile(out):
             from ..dedup.visual import ffmpeg_path
@@ -44,20 +119,7 @@ def download_path(share, media_id: int) -> Optional[str]:
             if not ff:
                 return None
             tmp = out + ".part" + os.path.splitext(out)[1]
-            args = [ff, "-y", "-v", "error"]
-            if row["trim_in"] is not None:
-                args += ["-ss", f"{float(row['trim_in']):.3f}"]
-            if row["trim_out"] is not None:
-                args += ["-to", f"{float(row['trim_out']):.3f}"]
-            args += ["-i", src, "-map", "0:v:0", "-map", "0:a?", "-dn", "-c", "copy"]
-            if not share["include_location"] or row["location_hidden"]:
-                args += ["-map_metadata", "-1"]
-            done = subprocess.run(args + [tmp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
-            if done.returncode != 0 or not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
+            if not _cut_timed(ff, row, src, tmp, not share["include_location"] or bool(row["location_hidden"])):
                 return None
             os.replace(tmp, out)
         return out
@@ -101,13 +163,31 @@ def gps_exif(row):
     return exif
 
 
-def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, state: Dict[str, Any]) -> None:
+def _needs_flatten(ids: List[int], fake: Dict[str, Any]) -> List[Dict[str, Any]]:
+    found = []
+    for media_id in ids:
+        row = q1("SELECT * FROM media WHERE id=?", (media_id,))
+        if classify.is_file_kind(row["kind"]) and download_path(fake, media_id) is None and flattenable(row):
+            found.append({"id": media_id, "name": row["name"]})
+    return found
+
+
+def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, state: Dict[str, Any],
+                flatten_pdfs: bool = False) -> None:
     import json
     import re
     import shutil
 
     from ..routers.render import render_image
 
+    ok = _shareable_ids(ids)
+    fake = {"include_location": int(include_location), "allow_download": 1}
+    if not flatten_pdfs:
+        pending = _needs_flatten(ok, fake)
+        if pending:
+            state["flattenable"] = pending
+            state["message"] = f"{len(pending)} PDF{'s' if len(pending) != 1 else ''} can only be shared flattened to images"
+            raise ValueError(state["message"])
     name = re.sub(r"[^\w .-]+", "", title).strip() or "Web Gallery"
     folder = os.path.join(dest, name)
     n = 1
@@ -116,23 +196,21 @@ def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, s
         folder = os.path.join(dest, f"{name} {n}")
     os.makedirs(os.path.join(folder, "photos"))
     os.makedirs(os.path.join(folder, "thumbs"))
-    ok = _shareable_ids(ids)
     counts = {"written": 0, "skipped": len(ids) - len(ok)}
     state["counts"] = counts
     state["dest"] = folder
-    fake = {"include_location": int(include_location), "allow_download": 1}
     entries = []
     for pos, media_id in enumerate(ok, start=1):
         row = q1("SELECT * FROM media WHERE id=?", (media_id,))
         stem = f"{pos:04d}"
-        if row["kind"] == "video":
-            src = download_path(fake, media_id)
+        if row["kind"] in ("video", "audio") or classify.is_file_kind(row["kind"]):
+            src = download_path(fake, media_id, flatten_pdfs and flattenable(row))
             if src is None:
                 counts["skipped"] += 1
                 continue
             full = f"photos/{stem}{os.path.splitext(src)[1]}"
             shutil.copy2(src, os.path.join(folder, full))
-            thumb = thumbs.ensure_thumb(media_id, row["rel_path"], "video", 768)
+            thumb = thumbs.ensure_thumb(media_id, row["rel_path"], row["kind"], 768)
             if thumb:
                 from PIL import Image
 
@@ -150,7 +228,8 @@ def web_gallery(ids: List[int], title: str, dest: str, include_location: bool, s
                 img.convert("RGB").save(os.path.join(folder, full), "JPEG", quality=90)
             img.thumbnail((640, 640))
             img.convert("RGB").save(os.path.join(folder, f"thumbs/{stem}.jpg"), "JPEG", quality=82)
-        entries.append({"full": full, "thumb": f"thumbs/{stem}.jpg", "kind": row["kind"], "title": row["title"] or "", "caption": row["caption"] or ""})
+        kind = "file" if classify.is_file_kind(row["kind"]) else row["kind"]
+        entries.append({"full": full, "thumb": f"thumbs/{stem}.jpg", "kind": kind, "name": row["name"], "title": row["title"] or "", "caption": row["caption"] or ""})
         counts["written"] += 1
     data = json.dumps({"title": title, "items": entries}).replace("</", "<\\/")
     with open(os.path.join(folder, "index.html"), "w", encoding="utf-8") as handle:
@@ -188,7 +267,7 @@ const D = {{data}};
 const grid = document.getElementById("grid"), view = document.getElementById("view"), stage = document.getElementById("stage"), cap = document.getElementById("cap");
 let at = -1;
 D.items.forEach((it, i) => { const a = document.createElement("a"); a.href = it.full; const img = document.createElement("img"); img.src = it.thumb; img.alt = it.title; img.loading = "lazy"; a.append(img); a.onclick = (e) => { e.preventDefault(); show(i); }; grid.append(a); });
-function show(i) { if (i < 0 || i >= D.items.length) return; at = i; const it = D.items[i]; const m = document.createElement(it.kind === "video" ? "video" : "img"); m.src = it.full; if (it.kind === "video") m.controls = true; stage.replaceChildren(m); cap.textContent = [it.title, it.caption].filter(Boolean).join(" · "); view.hidden = false; }
+function show(i) { if (i < 0 || i >= D.items.length) return; at = i; const it = D.items[i]; const timed = it.kind === "video" || it.kind === "audio"; const m = document.createElement(timed ? it.kind : "img"); m.src = it.kind === "file" ? it.thumb : it.full; if (timed) m.controls = true; const parts = [m]; if (it.kind === "file") { const a = document.createElement("a"); a.href = it.full; a.download = it.name; a.textContent = it.name; a.className = "file"; parts.push(a); } stage.replaceChildren(...parts); cap.textContent = [it.title, it.caption].filter(Boolean).join(" · "); view.hidden = false; }
 view.querySelector(".close").onclick = () => { view.hidden = true; stage.replaceChildren(); };
 view.querySelector(".prev").onclick = () => show(at - 1); view.querySelector(".next").onclick = () => show(at + 1);
 document.addEventListener("keydown", (e) => { if (view.hidden) return; if (e.key === "Escape") view.querySelector(".close").onclick(); if (e.key === "ArrowLeft") show(at - 1); if (e.key === "ArrowRight") show(at + 1); });

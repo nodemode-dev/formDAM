@@ -1,4 +1,6 @@
 import { api } from "../../engine/api.js";
+import { audioSpecLine } from "../../engine/audiofmt.js";
+import { assetFacts, isFileKind, kindLabel } from "../../engine/assetkinds.js";
 import { formatDuration, fullStamp, humanBytes } from "../../engine/format.js";
 import { closeViewer, keywordState, loadKeywords, navigate, on, patched, saveMeta, state } from "../../engine/store.js";
 import type { LookupResult, MediaDetails } from "../../engine/types.js";
@@ -44,7 +46,9 @@ function exposureLine(d: MediaDetails): string {
 
 function typeLine(d: MediaDetails): string {
   const flags: string[] = [];
-  if (d.kind === "video") flags.push("Video");
+  if (d.kind === "video") flags.push(d.subkind === "camera_raw" ? "Camera raw video" : "Video");
+  else if (d.kind === "audio") flags.push("Audio");
+  else if (isFileKind(d.kind)) flags.push(kindLabel(d.kind, d.subkind));
   else if (d.live_video_id) flags.push("Live Photo");
   else flags.push("Photo");
   if (d.is_raw) flags.push("RAW");
@@ -153,6 +157,11 @@ export function createInfoPanel(onLocationEdit?: (id: number) => void, onDateEdi
   const rDims = row("Dimensions");
   const rSize = row("Size");
   const rDuration = row("Duration");
+  const rArtist = row("Artist");
+  const rAlbum = row("Album");
+  const rGenre = row("Genre");
+  const rAudio = row("Audio");
+  const assetBox = h("div", { class: "info-asset" });
   const rImported = row("Imported");
   const exifTable = h("div", { class: "exif-table" });
   const exifToggle = h("button", { class: "link-btn", type: "button" }, "Show all metadata") as HTMLButtonElement;
@@ -195,7 +204,7 @@ export function createInfoPanel(onLocationEdit?: (id: number) => void, onDateEdi
     section("Subjects", subjectList),
     ocrSection,
     rCaptured.wrap, rPlace.wrap, rCamera.wrap, rLens.wrap, rExposure.wrap,
-    rType.wrap, rFile.wrap, rDims.wrap, rSize.wrap, rDuration.wrap, rImported.wrap,
+    rType.wrap, rFile.wrap, rDims.wrap, rSize.wrap, rDuration.wrap, rArtist.wrap, rAlbum.wrap, rGenre.wrap, rAudio.wrap, assetBox, rImported.wrap,
     section("Albums", albumList),
     section("Accessibility", altIn),
     exifToggle, exifTable,
@@ -259,6 +268,15 @@ export function createInfoPanel(onLocationEdit?: (id: number) => void, onDateEdi
     setText(rSize.value, humanBytes(d.size));
     setText(rDuration.value, d.duration ? formatDuration(d.duration) : "");
     rDuration.wrap.classList.toggle("hidden", !d.duration);
+    const albumLine = [d.album_title, d.track ? `track ${d.track}` : "", d.release_year ? String(d.release_year) : ""].filter(Boolean).join(" · ");
+    const audioLine = d.kind === "audio" ? audioSpecLine(d) : "";
+    for (const [r, v] of [[rArtist, d.artist ?? ""], [rAlbum, albumLine], [rGenre, d.genre ?? ""], [rAudio, audioLine]] as const) {
+      setText(r.value, v);
+      r.wrap.classList.toggle("hidden", !v);
+    }
+    rDims.wrap.classList.toggle("hidden", d.kind === "audio" || (isFileKind(d.kind) && !(d.width && d.height)));
+    assetBox.replaceChildren(...assetFacts(d).map(([k, v]) =>
+      h("div", { class: "info-row" }, h("span", { class: "info-k" }, k), h("span", { class: "info-v" }, v))));
     setText(rImported.value, `${fullStamp(d.imported_ts)}${d.batch ? ` · ${d.batch.label ?? d.batch.source}` : ""}`);
     const exifRows = Object.entries(d.exif ?? {}).sort(([a], [b]) => a.localeCompare(b));
     patchList(exifTable, exifRows, ([k]) => k, ([k, v]) =>

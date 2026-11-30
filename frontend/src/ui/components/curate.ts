@@ -330,7 +330,7 @@ export function openSlideshow(ids: number[], opts: { title?: string; subtitle?: 
     if (media instanceof HTMLImageElement) {
       media.style.setProperty("--kb-x", `${(Math.random() * 6 - 3).toFixed(1)}%`);
       media.style.setProperty("--kb-y", `${(Math.random() * 6 - 3).toFixed(1)}%`);
-      media.src = item ? stillUrl(item, 2048) : thumbUrl(id, 768);
+      media.src = item && item.kind === "image" ? stillUrl(item, 2048) : thumbUrl(id, 768);
       void media.decode().then(reveal, reveal);
     } else {
       reveal();

@@ -98,7 +98,7 @@ def scan_job(state: Dict[str, Any]) -> None:
     state["counts"] = counts
     import time as _time
 
-    rows = q("SELECT id, rel_path, kind FROM media WHERE ocr_text IS NULL AND trashed_ts IS NULL AND live_of IS NULL ORDER BY id")
+    rows = q("SELECT id, rel_path, kind FROM media WHERE ocr_text IS NULL AND trashed_ts IS NULL AND live_of IS NULL AND kind IN ('image','video') ORDER BY id")
     try:
         for row in rows:
             text = ""

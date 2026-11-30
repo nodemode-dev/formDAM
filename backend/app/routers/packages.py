@@ -26,6 +26,7 @@ class BuildIn(BaseModel):
     include_location: bool = False
     add_as: str = Field("album", pattern="^(album|stack)$")
     sender: str = Field("", max_length=60)
+    flatten_pdfs: bool = False
 
 
 class OpenIn(BaseModel):
@@ -89,7 +90,7 @@ def build_package(body: BuildIn):
     def run(state):
         try:
             packagesvc.build(body.ids, body.password, body.title.strip(), dest, body.include_location, body.add_as,
-                             body.album_id, body.sender.strip(), state)
+                             body.album_id, body.sender.strip(), state, flatten_pdfs=body.flatten_pdfs)
         except packagesvc.PackageError as exc:
             state["message"] = str(exc)
             raise
@@ -164,6 +165,7 @@ class GalleryIn(BaseModel):
     title: str = Field("Web Gallery", max_length=120)
     dest: str = Field(min_length=1)
     include_location: bool = False
+    flatten_pdfs: bool = False
 
 
 @router.post("/packages/gallery")
@@ -175,7 +177,8 @@ def gallery(body: GalleryIn):
         os.makedirs(dest, exist_ok=True)
     except OSError:
         raise HTTPException(400, detail="That folder cannot be created")
-    return {"job_id": jobs.start("gallery", lambda state: gallerysvc.web_gallery(body.ids, body.title, dest, body.include_location, state))}
+    return {"job_id": jobs.start("gallery", lambda state: gallerysvc.web_gallery(body.ids, body.title, dest, body.include_location, state,
+                                                                                   flatten_pdfs=body.flatten_pdfs))}
 
 
 @router.get("/albums/{album_id}/notes")

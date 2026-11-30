@@ -20,6 +20,12 @@ FILTERS = {
     "favorites": ("AND favorite=1", "created_ts DESC, id DESC"),
     "photos": ("AND kind='image'", "created_ts DESC, id DESC"),
     "videos": ("AND kind='video'", "created_ts DESC, id DESC"),
+    "audio": ("AND kind='audio'", "created_ts DESC, id DESC"),
+    "projects": ("AND kind='project'", "created_ts DESC, id DESC"),
+    "sequences": ("AND kind='sequence'", "created_ts DESC, id DESC"),
+    "resources": ("AND kind='resource'", "created_ts DESC, id DESC"),
+    "documents": ("AND kind='document'", "created_ts DESC, id DESC"),
+    "models": ("AND kind='model'", "created_ts DESC, id DESC"),
     "screenshots": ("AND is_screenshot=1", "created_ts DESC, id DESC"),
     "screenrecs": ("AND is_screen_rec=1", "created_ts DESC, id DESC"),
     "not_in_album": ("AND id NOT IN (SELECT media_id FROM album_items)", "created_ts DESC, id DESC"),
@@ -61,13 +67,13 @@ def list_media(
     return {"items": items, "next": next_cursor}
 
 
-SEARCH_FIELDS = {"name", "ocr", "people", "albums"}
+SEARCH_FIELDS = {"name", "ocr", "people", "albums", "tags"}
 
 
 @router.get("/media/search")
 def search_media(
     q_text: str = Query(alias="q", min_length=1, max_length=200),
-    fields: str = Query("name,ocr,people,albums"),
+    fields: str = Query("name,ocr,people,albums,tags"),
     limit: int = Query(400, ge=1, le=1000),
 ):
     wanted = {f.strip() for f in fields.split(",") if f.strip()} & SEARCH_FIELDS
@@ -81,6 +87,9 @@ def search_media(
     if "ocr" in wanted:
         clauses.append("m.ocr_text LIKE ?")
         params.append(like)
+    if "tags" in wanted:
+        clauses.append("(m.title LIKE ? OR m.artist LIKE ? OR m.album_title LIKE ? OR m.genre LIKE ?)")
+        params.extend([like] * 4)
     if "people" in wanted:
         clauses.append("p.name LIKE ?")
         params.append(like)
@@ -226,6 +235,16 @@ def _parse_range(header: str, size: int) -> Optional[Tuple[int, int]]:
     return start, end
 
 
+PLAIN_MIMES = ("image/jpeg", "image/png", "image/gif", "image/webp", "image/avif", "image/bmp")
+
+
+def inert_headers(mime: str) -> dict:
+    if mime and (mime in PLAIN_MIMES or mime.startswith(("video/", "audio/"))):
+        return {}
+    return {"Content-Security-Policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+            "X-Content-Type-Options": "nosniff"}
+
+
 @router.get("/media/{media_id}/file")
 def media_file(media_id: int, request: Request):
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
@@ -242,10 +261,11 @@ def media_file(media_id: int, request: Request):
         return sealed.iter_range(start, end) if sealed is not None else _iter_range(path, start, end)
 
     range_header = request.headers.get("range")
+    extra = inert_headers(row["mime"])
     if guarded:
-        headers = {"Accept-Ranges": "bytes", "Cache-Control": NO_STORE}
+        headers = {"Accept-Ranges": "bytes", "Cache-Control": NO_STORE, **extra}
     else:
-        headers = revalidated_headers(file_tag(path), {"Accept-Ranges": "bytes"})
+        headers = revalidated_headers(file_tag(path), {"Accept-Ranges": "bytes", **extra})
         if not range_header and tag_matches(request, headers["ETag"]):
             return Response(status_code=304, headers=headers)
     if range_header:

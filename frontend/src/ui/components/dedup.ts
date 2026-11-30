@@ -6,6 +6,7 @@ import { h } from "../dom.js";
 import { iconEl } from "../icons.js";
 import { toast } from "../toast.js";
 import { loadThumb } from "./grid.js";
+import { confirmVaultMove } from "./vaultmove.js";
 
 function cell(item: Media, tag: string | null, sim: number | null): HTMLElement {
   const img = h("img", { alt: item.name, loading: "lazy" }) as HTMLImageElement;
@@ -98,6 +99,8 @@ export function mountDedupPage(host: HTMLElement): () => void {
         const actions = h("div", { style: "display:flex;gap:6px;margin-top:6px" });
         const keepThis = h("button", { class: "btn", type: "button", style: "padding:3px 10px;font-size:11.5px" }, "Keep this one");
         keepThis.addEventListener("click", () => void guarded(async () => {
+          const others = [...new Map([set.keeper, ...set.members].map((member) => [member.id, member])).values()].filter((member) => member.id !== item.id);
+          if (!(await confirmVaultMove(others.map((member) => member.id), "Deleting the others", others))) return;
           const res = await api<{ trashed: number }>(`/dedup/sets/${set.id}/resolve`, {
             method: "POST", body: JSON.stringify({ keep_media_id: item.id }),
           });
@@ -106,6 +109,7 @@ export function mountDedupPage(host: HTMLElement): () => void {
         }));
         const trashOne = h("button", { class: "btn danger", type: "button", style: "padding:3px 10px;font-size:11.5px" }, "Trash");
         trashOne.addEventListener("click", () => void guarded(async () => {
+          if (!(await confirmVaultMove([item.id], "Deleting", [item]))) return;
           await api(`/dedup/sets/${set.id}/members/${item.id}/trash`, { method: "POST" });
           refreshAfterChange();
         }));

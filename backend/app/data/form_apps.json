@@ -1,0 +1,23 @@
+{
+  "format": "formdam.form_apps",
+  "format_version": 1,
+  "note": "A copy of the family registry's project_extensions, plus extensions named by the apps' own open dialogs that the registry does not list yet (source proposed). FormPortal's catalogue copy, when installed, is read on top of this.",
+  "products": [
+    {"id": "formcut", "name": "FormCut", "identifier": "app.formcut.desktop", "project_extensions": [".fc"], "source": "registry"},
+    {"id": "formvis", "name": "FormVis", "identifier": "ai.nodemode.formvis", "project_extensions": [".fmv", ".formvis", ".fvd"], "source": "registry"},
+    {"id": "formwav", "name": "FormWav", "identifier": "ai.nodemode.formwav", "project_extensions": [".fmw"], "source": "registry"},
+    {"id": "formcel", "name": "FormCel", "identifier": "ai.nodemode.formcel", "project_extensions": [".fcel"], "source": "registry"},
+    {"id": "formsculpt", "name": "FormSculpt", "identifier": "ai.nodemode.formsculpt", "project_extensions": [".fsc"], "source": "registry"},
+    {"id": "formcad", "name": "FormCAD", "identifier": null, "project_extensions": [".fcad"], "source": "proposed"},
+    {"id": "formdesign", "name": "FormDesign", "identifier": "dev.formai.formdesign", "project_extensions": [".fdoc"], "source": "proposed"},
+    {"id": "formslide", "name": "FormDeck", "identifier": "ai.nodemode.formdeck", "project_extensions": [".fdec", ".fsld"], "source": "proposed"},
+    {"id": "formtxt", "name": "FormTxt", "identifier": "ai.nodemode.formtxt", "project_extensions": [".ftxt"], "source": "proposed"},
+    {"id": "formpath", "name": "FormPath", "identifier": "dev.formai.formpath", "project_extensions": [".fpth"], "source": "proposed"},
+    {"id": "formrig", "name": "FormRig", "identifier": null, "project_extensions": [".frig"], "source": "proposed"},
+    {"id": "formfabric", "name": "FormFabric", "identifier": null, "project_extensions": [".ffbrc"], "source": "proposed"},
+    {"id": "formmorpheus", "name": "FormMorpheus", "identifier": null, "project_extensions": [".fmo"], "source": "proposed"},
+    {"id": "formpublisher", "name": "FormPublisher", "identifier": null, "project_extensions": [".fpub"], "source": "proposed"},
+    {"id": "formweb", "name": "FormWeb", "identifier": "dev.formai.formweb", "project_extensions": [".fweb"], "source": "proposed"},
+    {"id": "formext", "name": "form.ext", "identifier": null, "project_extensions": [".formpkg"], "source": "proposed"}
+  ]
+}
