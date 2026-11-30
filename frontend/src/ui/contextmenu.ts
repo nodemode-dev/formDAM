@@ -11,6 +11,10 @@ export interface CtxItem {
 
 export type CtxEntry = CtxItem | "sep";
 
+const MENU_SHARE = 0.75, MENU_PAD = 4;
+const menuCap = (top: number): number => Math.max(0, Math.min(Math.floor(window.innerHeight * MENU_SHARE), Math.floor(window.innerHeight - top - MENU_PAD)));
+const MORE_SVG = '<svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 let current: HTMLElement | null = null;
 
 export function closeContextMenu(): void {
@@ -20,10 +24,23 @@ export function closeContextMenu(): void {
 
 export function openContextMenu(x: number, y: number, entries: CtxEntry[]): void {
   closeContextMenu();
-  const menu = h("div", { class: "ctx-menu pop-surface" });
+  const list = h("div", { class: "ctx-menu-list" });
+  const more = h("div", { class: "ctx-menu-more", "aria-hidden": "true" });
+  more.innerHTML = MORE_SVG;
+  const menu = h("div", { class: "ctx-menu pop-surface" }, list, more);
+  const showMore = (instant = false): void => {
+    const rest = list.scrollHeight - list.clientHeight - list.scrollTop > 1;
+    if (instant) menu.classList.add("no-fade");
+    menu.classList.toggle("has-more", rest);
+    if (instant) {
+      void getComputedStyle(more).opacity;
+      menu.classList.remove("no-fade");
+    }
+  };
+  list.addEventListener("scroll", () => showMore(), { passive: true });
   for (const entry of entries) {
     if (entry === "sep") {
-      menu.append(h("div", { class: "ctx-sep" }));
+      list.append(h("div", { class: "ctx-sep" }));
       continue;
     }
     const item = h("button", { class: `ctx-item${entry.danger ? " danger" : ""}${entry.selected ? " selected" : ""}`, type: "button" },
@@ -33,12 +50,16 @@ export function openContextMenu(x: number, y: number, entries: CtxEntry[]): void
       closeContextMenu();
       entry.action();
     });
-    menu.append(item);
+    list.append(item);
   }
+  menu.style.visibility = "hidden";
+  menu.style.maxHeight = `${menuCap(MENU_PAD)}px`;
   document.body.append(menu);
   const rect = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 8)}px`;
-  menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 8)}px`;
+  menu.style.left = `${Math.max(MENU_PAD, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+  menu.style.top = `${Math.max(MENU_PAD, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+  showMore(true);
+  menu.style.visibility = "";
   current = menu;
 
   const dismiss = (event: Event) => {
@@ -48,8 +69,10 @@ export function openContextMenu(x: number, y: number, entries: CtxEntry[]): void
     window.removeEventListener("pointerdown", dismiss, true);
     window.removeEventListener("keydown", dismiss, true);
     window.removeEventListener("blur", dismiss);
+    window.removeEventListener("resize", dismiss);
   };
   window.addEventListener("pointerdown", dismiss, true);
   window.addEventListener("keydown", dismiss, true);
   window.addEventListener("blur", dismiss);
+  window.addEventListener("resize", dismiss);
 }

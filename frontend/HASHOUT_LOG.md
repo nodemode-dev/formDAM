@@ -1,5 +1,27 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/contextmenu.ts · menus opened at a point keep to the window, take a cap and show the more-below hint
+- refers-to: contextmenu.ts MENU_SHARE, MENU_PAD, menuCap, MORE_SVG, openContextMenu (list, more, showMore, placement, resize dismiss); styles/app.css .ctx-menu, @property --menu-more, .ctx-menu-list, .ctx-menu-more, .has-more, .no-fade
+- kind: fix
+- logged: v1.33.0 · 2026-11-30
+
+FORM-MENU-OVERLAP-FIX guide 1.2.0, section 3b (group D: formDAM has no in-window menu bar, so the floor is the window top, 4 px). Every right-click menu, and every menu opened at a point or under a toolbar button (Sort, Quick filters, album and output actions, share), goes through openContextMenu, so the one routine carries the fix. Before, there was no cap: a menu taller than the window was placed at innerHeight - h - 8, which went negative, so its top rows sat above the window and could not be reached. Callers that pass rect.top - 230 or rect.top - 160 could also place a menu above the window. Now the card gets an inline max-height of menuCap(4) = min(75% of innerHeight, innerHeight - 8) while still visibility: hidden, then its left and top are clamped to at least 4 px; the pointer-corner placement (at the point, slid left or up to stay inside) is unchanged. The rows moved into .ctx-menu-list, which scrolls and carries the mask; the card keeps the glass and adds overflow: hidden. The pill (.ctx-menu-more) uses --glass-bg, --glass-border and --text-muted. showMore(true) sets has-more under no-fade before the first paint, so a long menu opens with the hint and never fades it in; the list's scroll runs showMore(). The menu now also closes on window resize, so its cap follows the window. Nothing outside this file reads the menu's children or scrollTop.
+
+Removed lines:
+
+```ts
+  const menu = h("div", { class: "ctx-menu pop-surface" });
+      menu.append(h("div", { class: "ctx-sep" }));
+    menu.append(item);
+  menu.style.left = `${Math.min(x, window.innerWidth - rect.width - 8)}px`;
+  menu.style.top = `${Math.min(y, window.innerHeight - rect.height - 8)}px`;
+```
+
+```css
+  display: flex; flex-direction: column; gap: 1px;
+```
+
+The 1 px row gap moved to .ctx-menu-list. The filter popover in the library top bar (.menu in library.ts, 12 rows, placed by CSS under its button) was left as it is: it is not opened at a point.
 ### ui/components/plaincopies.ts · Settings > Vault: plain copies of protected items
 - refers-to: plaincopies.ts (new) plainCopiesPanel, confirmMove; settings.ts vault pane; styles/app.css .plain-copies, .plain-copy, .plain-copy-path
 - kind: feature
