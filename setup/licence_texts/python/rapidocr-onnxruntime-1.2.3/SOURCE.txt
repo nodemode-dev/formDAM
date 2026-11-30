@@ -1,0 +1,7 @@
+Upstream licence files for this package, fetched from its source repository.
+Repository: https://github.com/RapidAI/RapidOCR
+Ref: 0a9254723d612708db1e2cc25d1700fb39f41fc1
+Package folder in the repository: python
+Ref source: the project has no 1.2.3 tag; its CI bumps the version on each push, and this is the last commit before the 1.2.3 wheel was uploaded to PyPI (2023-03-11T06:25:37Z)
+Files:
+  LICENSE: https://github.com/RapidAI/RapidOCR/blob/0a9254723d612708db1e2cc25d1700fb39f41fc1/LICENSE
