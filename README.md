@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://formdam.formai.studio/"><b>Download FormDAM on formai.studio</b></a> ·
+  <a href="https://formdam.formai.tools/"><b>Download FormDAM on formai.tools</b></a> ·
   <a href="https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true">Latest release</a> ·
   <a href="#run-it-from-source">Run it from source</a>
 </p>
@@ -123,9 +123,9 @@
 
 | Platform | Download | Release |
 |---|---|---|
-| macOS | [Download FormDAM for macOS](https://formai.studio/get/formdam/macos) | [FormDAM releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true) |
-| Windows | [Download FormDAM for Windows](https://formai.studio/get/formdam/windows) | [FormDAM releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true) |
-| Linux | [Download FormDAM for Linux](https://formai.studio/get/formdam/linux) | [FormDAM releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true) |
+| macOS | [Download FormDAM for macOS](https://formai.tools/get/formdam/macos) | [FormDAM releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true) |
+| Windows | [Download FormDAM for Windows](https://formai.tools/get/formdam/windows) | [FormDAM releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true) |
+| Linux | [Download FormDAM for Linux](https://formai.tools/get/formdam/linux) | [FormDAM releases on FormCompiler](https://github.com/nodemode-dev/formcompiler/releases?q=formDAM-v&expanded=true) |
 
 All FormDAM builds are compiled and released from [FormCompiler](https://github.com/nodemode-dev/formcompiler); this repo holds the source.
 
