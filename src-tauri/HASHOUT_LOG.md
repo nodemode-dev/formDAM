@@ -1,6 +1,15 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### src/ui_scale.rs, src/main.rs on_page_load, handle_ctrl_line UISCALE · the interface size is the window's page zoom
+- refers-to: src/ui_scale.rs (the family's, unchanged); src/main.rs main (the window's on_page_load, the display post), handle_ctrl_line UISCALE
+- kind: feat
+- logged: v1.34.0 · 2026-12-11
+
+The family's file, copied as it is: the scale lives in `ui-scale.json` in the app's config folder and is the web view's own zoom, so text stays sharp and each monitor's scaling still applies on top. `apply` runs from the window's existing `on_page_load`, chained before the splash reveal, on `Started` and only for pages from the engine (`127.0.0.1`), so the window never paints the library at the wrong size and the splash is never zoomed or clipped.
+
+As with the menu entry, the page cannot invoke `ui_scale_get` or `ui_scale_set`, so they are not registered as commands and no `core:webview:allow-set-webview-zoom` permission is added: no page in this window may call Tauri, and the zoom is only ever set from Rust. The shell sends the saved scale with its first post to `/api/internal/shell/display` (through `ui_scale_get`), and the engine passes a change from the page back as `FORMDAM-CTRL UISCALE <scale>`, which runs `ui_scale_set` on the main thread: it writes the file and zooms the window at once.
+
 ### src/desktop_entry.rs, src/main.rs DESKTOP, desktop_entry_status, desktop_entry_set, handle_ctrl_line · the AppImage adds itself to the applications menu
 - refers-to: src/desktop_entry.rs (the family's, unchanged); src/main.rs DESKTOP, desktop_entry_status, desktop_entry_set, main (manage, sync in setup, the post before the window navigates), handle_ctrl_line (DESKTOPON, DESKTOPOFF); Cargo.toml serde
 - kind: feat

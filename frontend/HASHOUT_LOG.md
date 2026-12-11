@@ -1,5 +1,19 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/ui-scale.ts, engine/scalehost.ts, main.ts · the interface size before the library paints
+- refers-to: ui/ui-scale.ts (the family's file; useScaleBridge, tauriInvoke); engine/scalehost.ts (new) scaleHost, shellScale; main.ts (the boot after initPrefs)
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+The family's ui-scale.ts with one change: `tauriInvoke()` no longer looks for `__TAURI_INTERNALS__`. formDAM's window is loopback content that gets no Tauri IPC, and Tauri may still inject that object into it, where every invoke would be refused, so the file would think it runs in the app and then fail on each change. Instead main.ts asks the engine (`scaleHost`, in parallel with the prefs) whether the desktop shell is attached; if it is, `useScaleBridge(shellScale)` routes the file's two commands through `/api/system/ui-scale`, and `syncScale` takes the shell's saved value. `bootScale` then runs before anything is mounted: in the app it does nothing (the shell already zoomed the page as it started loading), in a browser tab it applies the CSS zoom kept in that tab's storage. The engine's port changes with every launch, so the window's own storage never holds the app's scale; the shell's file does.
+
+Removed lines:
+
+```ts
+  const internals = (window as unknown as { __TAURI_INTERNALS__?: { invoke?: Invoke } }).__TAURI_INTERNALS__;
+  return typeof internals?.invoke === 'function' ? internals.invoke : null;
+```
+
 ### engine/desktopentry.ts, main.ts, ui/toast.ts, ui/components/settings.ts · the applications menu notice and its switch
 - refers-to: engine/desktopentry.ts (new) desktopEntry, loadDesktopEntry, setDesktopEntry; main.ts (the notice after the first route); ui/toast.ts ToastAction, toast(action, ms); styles/app.css .toast.has-action, .toast-action; ui/components/settings.ts App pane menuEntry
 - kind: feature

@@ -19,6 +19,7 @@ mod desktop_entry;
 mod engine_start;
 #[cfg(target_os = "linux")]
 mod system_wayland;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 
@@ -553,6 +554,16 @@ fn handle_ctrl_line(port: u16, line: &str) {
                 });
             }
         }
+        "UISCALE" => {
+            if let Ok(scale) = nonce.parse::<f64>() {
+                let _ = HANDLE.get().map(|h| {
+                    let h2 = h.clone();
+                    h.run_on_main_thread(move || {
+                        let _ = ui_scale::ui_scale_set(h2, scale);
+                    })
+                });
+            }
+        }
         "TRAYSET" => {
             let enabled = nonce == "1";
             let _ = HANDLE.get().map(|h| {
@@ -781,6 +792,11 @@ fn main() {
             .transparent(true)
             .visible(false)
             .on_page_load(|window, payload| {
+                if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+                    && payload.url().host_str() == Some("127.0.0.1")
+                {
+                    ui_scale::apply(window.as_ref());
+                }
                 // Reveal at the SPLASH's painted load: instant perceived launch
                 // w/ the splash animation visible while the engine boots; the
                 // splash paints its own opaque background so this stays
@@ -816,7 +832,10 @@ fn main() {
                         engine_post(
                             found,
                             "/api/internal/shell/display",
-                            serde_json::json!({ "desktop_entry": desktop_entry_status(&handle2) }),
+                            serde_json::json!({
+                                "desktop_entry": desktop_entry_status(&handle2),
+                                "scale": ui_scale::ui_scale_get(handle2.clone()),
+                            }),
                         );
                         let url: tauri::Url = format!("http://127.0.0.1:{found}/#dam-key={}", shell_key())
                             .parse()

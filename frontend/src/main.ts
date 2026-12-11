@@ -12,6 +12,8 @@ import { mountSharedPage, registerSharing } from "./ui/components/sharing.js";
 import { mountDiskPage, mountLibraryPage, registerLibraryDrops } from "./ui/components/libmanage.js";
 import { initPrefs, prefGet } from "./engine/prefstore.js";
 import { loadDesktopEntry, setDesktopEntry } from "./engine/desktopentry.js";
+import { scaleHost, shellScale } from "./engine/scalehost.js";
+import { bootScale, syncScale, useScaleBridge } from "./ui/ui-scale.js";
 import { toast } from "./ui/toast.js";
 import { openSession, showLockout } from "./engine/session.js";
 import { applyTheme, loadTheme } from "./engine/theme.js";
@@ -38,7 +40,12 @@ if (!(await openSession())) {
   showLockout(document.getElementById("app") as HTMLElement);
   await new Promise<never>(() => undefined);
 }
-await initPrefs();
+const [, host] = await Promise.all([initPrefs(), scaleHost()]);
+if (host.shell) {
+  useScaleBridge(shellScale);
+  await syncScale();
+}
+bootScale();
 hydrateStatePrefs();
 {
   const boot = loadTheme();

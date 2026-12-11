@@ -1,5 +1,12 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### routers/importer.py /system/ui-scale, DISPLAY shell and scale · the interface size, relayed for the shell
+- refers-to: routers/importer.py DISPLAY (shell, scale), _scale, ShellDisplayIn.scale, get_ui_scale, set_ui_scale
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+The shell's first post to `/internal/shell/display` marks the window as the desktop app's and carries the scale it keeps on disk. `GET /system/ui-scale` answers `{scale, shell}`; the window uses `shell` to decide whether the shell zooms it or, in a browser tab, CSS zoom does. `POST /system/ui-scale` clamps to 0.5 to 2 (rounded to hundredths, NaN to 1), keeps it and prints `FORMDAM-CTRL UISCALE <scale>` for the shell, like the window blur; without a shell it is refused (409), since a browser tab keeps its size in its own storage. Nothing is stored in the library: the size belongs to the app on this computer, not to a library.
+
 ### routers/importer.py DISPLAY, /internal/shell/display, /system/desktop-entry · the applications menu entry, relayed for the shell
 - refers-to: routers/importer.py DISPLAY, DesktopEntryState, ShellDisplayIn, shell_display, get_desktop_entry, set_desktop_entry; routers/trash.py PENDING, _ctrl_roundtrip (imported)
 - kind: feature

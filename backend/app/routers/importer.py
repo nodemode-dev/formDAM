@@ -170,7 +170,12 @@ def get_menubar():
     return {"enabled": setting_get("menubar_enabled") == "1"}
 
 
-DISPLAY: Dict[str, Any] = {"desktop_entry": {"outcome": "none", "appimage": False, "enabled": False, "path": ""}, "noticed": False}
+DISPLAY: Dict[str, Any] = {"desktop_entry": {"outcome": "none", "appimage": False, "enabled": False, "path": ""}, "noticed": False,
+                           "shell": False, "scale": 1.0}
+
+
+def _scale(value: float) -> float:
+    return round(min(2.0, max(0.5, value)), 2) if value == value else 1.0
 
 
 class DesktopEntryState(BaseModel):
@@ -183,12 +188,16 @@ class DesktopEntryState(BaseModel):
 class ShellDisplayIn(BaseModel):
     desktop_entry: Optional[DesktopEntryState] = None
     nonce: Optional[str] = None
+    scale: Optional[float] = None
 
 
 @router.post("/internal/shell/display")
 def shell_display(body: ShellDisplayIn, request: Request):
     if not shell_allowed(request):
         raise HTTPException(403, detail="Only the formDAM desktop shell may call this")
+    DISPLAY["shell"] = True
+    if body.scale is not None:
+        DISPLAY["scale"] = _scale(body.scale)
     if body.desktop_entry is not None:
         DISPLAY["desktop_entry"] = body.desktop_entry.model_dump()
     if body.nonce:
@@ -219,6 +228,24 @@ def set_desktop_entry(body: DesktopEntryIn):
         raise HTTPException(409, detail="Only the formDAM AppImage adds itself to the applications menu")
     ctrl_roundtrip("DESKTOPON" if body.enabled else "DESKTOPOFF", timeout=15.0)
     return dict(DISPLAY["desktop_entry"])
+
+
+class UiScaleIn(BaseModel):
+    scale: float
+
+
+@router.get("/system/ui-scale")
+def get_ui_scale():
+    return {"scale": DISPLAY["scale"], "shell": DISPLAY["shell"]}
+
+
+@router.post("/system/ui-scale")
+def set_ui_scale(body: UiScaleIn):
+    if not DISPLAY["shell"]:
+        raise HTTPException(409, detail="The interface size is kept by the formDAM desktop app; a browser tab keeps its own")
+    DISPLAY["scale"] = _scale(body.scale)
+    print(f"FORMDAM-CTRL UISCALE {DISPLAY['scale']}", flush=True)
+    return {"scale": DISPLAY["scale"]}
 
 
 @router.get("/idevice/status")
