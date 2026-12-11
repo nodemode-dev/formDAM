@@ -65,6 +65,7 @@ html.route-collections .sidebar {
 }
 .side-brand .icon { --icon-size: 20px; }
 .side-brand .brand-mark { width: 26px; height: 26px; display: block; flex: none; }
+.side-brand .brand-by { color: var(--text-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 
 .side-section { margin-top: var(--space-3); }
 .side-title {

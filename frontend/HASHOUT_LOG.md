@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/sidebar.ts side-brand, ui/components/settings.ts About · by nodemode.ai beside the name, the version in About
+- refers-to: ui/components/sidebar.ts mountSidebar (.side-brand .brand-by); styles/app.css .side-brand .brand-by; ui/components/settings.ts aboutVersion, the App pane's About formDAM; ../src-tauri/src/main.rs the About metadata's version
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+formDAM has no separate home screen: the library opens first, beside the side panel, so the family's home header (FormDeck's `fd-home-brand`: mark, name, "by nodemode.ai") goes into the side panel's existing brand row, which already held formDAM's own icon and name. The new span is muted, 12 px and regular weight like FormDeck's, and is in the row from the first paint. Settings > App > About formDAM now names the version first; it comes from the engine's `/health`, whose version is `app.config.VERSION`, read from frontend/package.json, the same number the side panel's foot shows. The line and its "Version" word are there when the pane opens; only the number fills in. The native About dialog names `CARGO_PKG_VERSION`, which the release bump keeps equal to it.
+
 ### ui/components/settings.ts Interface size, main.ts dam-menu and keydown · presets, a custom size, the View menu and the keys
 - refers-to: ui/components/settings.ts (scaleRow, scaleInput, markScale, onScale, scaleBar, the Appearance pane); main.ts (dam-menu zoom-in, zoom-out, zoom-reset; menuBarZooms, the keydown with scaleChord); styles/app.css .scale-bar, .scale-custom; ../src-tauri/src/main.rs view_menu, on_menu_event
 - kind: feature

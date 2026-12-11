@@ -723,6 +723,7 @@ fn main() {
 
             let about = AboutMetadataBuilder::new()
                 .name(Some("FormDAM"))
+                .version(Some(env!("CARGO_PKG_VERSION")))
                 .comments(Some("Local-first digital asset manager for photos & video"))
                 .build();
             let app_menu = SubmenuBuilder::new(app, "FormDAM")
