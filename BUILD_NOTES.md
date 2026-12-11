@@ -1,5 +1,13 @@
 # formDAM build notes
 
+## v1.34.0 (2026-12-11) · interface size, the AppImage in the applications menu and on Wayland, and the installer that ends the engine
+
+FormAI full-suite release. Added: Interface size in Settings > Appearance (75, 90, 100, 110, 125 and 150%, or any size from 50 to 200%), View > Zoom In, Zoom Out and Actual Size, and Ctrl or Cmd with =, - and 0; the size is the window's own page zoom, kept by the app and applied before the library paints, and everyone starts at 100%. The Linux AppImage adds itself to the applications menu with its icons on first start, says so once with a Remove button, and Settings > App turns that off at any time; the deb's and the AppImage's menu entries carry the Photography category and 32, 128 and 256 px icons. The side panel's brand row reads "formDAM by nodemode.ai", and Settings > App > About formDAM and the native About dialog show the version. The README carries the family's Live status badge.
+
+Fixed: Linux AppImage no longer crashes at start on Wayland desktops; it uses the system's Wayland libraries when present; FORMDAM_BUNDLED_WAYLAND=1 keeps the AppImage's own copies; deb, rpm and Flatpak are not affected. The Windows installer ends a running engine (`formdam-backend.exe`) before it replaces or removes its files. Settings > Library, Vault & Keychain and the side panel's version say when the engine's answer cannot be read instead of waiting forever.
+
+Unchanged: formDAM's themes, accent colours and AMOLED Black, and every saved choice. formDAM starts no agent programs, so the suite's agent, dock and Windows launch work does not apply here, and its ports (5173 and 8000) stay. Detail in the `HASHOUT_LOG.md` files of `src-tauri/`, `backend/` and `frontend/`.
+
 ## v1.33.0 (2026-11-30) · long right-click menus stay in the window and show a more-below hint
 
 A right-click menu, or any menu opened at a point or under a toolbar button, is at most three quarters of the window tall, never starts above the window top, and scrolls the rest; a fade and a small pill at its bottom show while rows remain below. Before, a menu taller than the window started above it and its first rows could not be reached. It still opens at the pointer. This release also carries everything merged since 1.32.4: audio, Form projects, documents, 3D models and design resources in the library, clean PDF copies, referenced originals moving into the vault, plain-copy cleanup and the third-party notices. Detail in `frontend/HASHOUT_LOG.md`.
