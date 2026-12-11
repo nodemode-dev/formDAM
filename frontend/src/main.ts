@@ -11,6 +11,8 @@ import { mountMemoriesPage, mountMemoryPage, registerCurate } from "./ui/compone
 import { mountSharedPage, registerSharing } from "./ui/components/sharing.js";
 import { mountDiskPage, mountLibraryPage, registerLibraryDrops } from "./ui/components/libmanage.js";
 import { initPrefs, prefGet } from "./engine/prefstore.js";
+import { loadDesktopEntry, setDesktopEntry } from "./engine/desktopentry.js";
+import { toast } from "./ui/toast.js";
 import { openSession, showLockout } from "./engine/session.js";
 import { applyTheme, loadTheme } from "./engine/theme.js";
 import { mountBackground } from "./theme/background.js";
@@ -249,3 +251,12 @@ window.addEventListener("hashchange", syncRoute);
 syncRoute();
 void refreshSummary();
 void loadAlbums();
+void loadDesktopEntry().then((entry) => {
+  if (entry.outcome !== "added") return;
+  toast("formDAM was added to your applications menu. You can remove it now or turn this off at any time in Settings.", "info", {
+    label: "Remove",
+    run: () => {
+      void setDesktopEntry(false).catch((err: Error) => toast(err.message, "error"));
+    },
+  }, 12000);
+});

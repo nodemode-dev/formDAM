@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### engine/desktopentry.ts, main.ts, ui/toast.ts, ui/components/settings.ts · the applications menu notice and its switch
+- refers-to: engine/desktopentry.ts (new) desktopEntry, loadDesktopEntry, setDesktopEntry; main.ts (the notice after the first route); ui/toast.ts ToastAction, toast(action, ms); styles/app.css .toast.has-action, .toast-action; ui/components/settings.ts App pane menuEntry
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+When the AppImage has just added itself to the applications menu, the window says so once with the app's own toast: "formDAM was added to your applications menu. You can remove it now or turn this off at any time in Settings.", with a Remove button, for 12 s. The toast gained an optional action button and duration; a toast with an action takes pointer events, the others stay click-through as before. The status is asked once at start and kept in engine/desktopentry.ts, so Settings > App builds the "Add to the applications menu (AppImage)" switch synchronously and only when the shell runs as an AppImage: nothing appears or moves after the pane opens. A failed change puts the switch back and shows the engine's reason.
+
 ### ui/contextmenu.ts · menus opened at a point keep to the window, take a cap and show the more-below hint
 - refers-to: contextmenu.ts MENU_SHARE, MENU_PAD, menuCap, MORE_SVG, openContextMenu (list, more, showMore, placement, resize dismiss); styles/app.css .ctx-menu, @property --menu-more, .ctx-menu-list, .ctx-menu-more, .has-more, .no-fade
 - kind: fix

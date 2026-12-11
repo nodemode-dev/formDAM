@@ -1,5 +1,12 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### routers/importer.py DISPLAY, /internal/shell/display, /system/desktop-entry · the applications menu entry, relayed for the shell
+- refers-to: routers/importer.py DISPLAY, DesktopEntryState, ShellDisplayIn, shell_display, get_desktop_entry, set_desktop_entry; routers/trash.py PENDING, _ctrl_roundtrip (imported)
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+The window has no Tauri IPC, so the engine carries the desktop shell's menu entry state, as it already does for the menu bar icon. The shell posts what it did at start (outcome, appimage, enabled, path) to `/internal/shell/display` with its launch key before the window loads. `GET /system/desktop-entry` returns it; an outcome of `added` is returned once per engine run and `kept` after that, so a reload of the window does not show the notice twice. `POST /system/desktop-entry` with `enabled` is refused (409) unless the shell said it runs as an AppImage, then goes out as `FORMDAM-CTRL DESKTOPON` or `DESKTOPOFF` with a nonce through the keychain's `_ctrl_roundtrip`, and returns the status the shell posted back with that nonce (15 s at most).
+
 ### services/plainscan.py, routers/plaincopies.py · plain copies left by older seals
 - refers-to: plainscan (new) TABLES known_folders and plain_copies, remember_folder, roots, scan, listing, ignore, move, start_once, run_once, DONE_KEY; vaultcrypt.sealed_for; routers/plaincopies.py (new) GET /vault/plain-copies, POST /vault/plain-copies/scan, /{id}/move, /{id}/ignore; main.py start_once after the vault starts; routers/importer.py and routers/library.py browse_disk remember folders; tests/test_plain_copies.py
 - kind: feature

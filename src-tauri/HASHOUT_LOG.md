@@ -1,6 +1,15 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### src/desktop_entry.rs, src/main.rs DESKTOP, desktop_entry_status, desktop_entry_set, handle_ctrl_line · the AppImage adds itself to the applications menu
+- refers-to: src/desktop_entry.rs (the family's, unchanged); src/main.rs DESKTOP, desktop_entry_status, desktop_entry_set, main (manage, sync in setup, the post before the window navigates), handle_ctrl_line (DESKTOPON, DESKTOPOFF); Cargo.toml serde
+- kind: feat
+- logged: v1.34.0 · 2026-12-11
+
+The family's file, copied as it is. `sync` runs in `setup` on Linux, after `system_wayland` has restarted the process if it had to, and writes `~/.local/share/applications/ai.nodemode.dam.desktop` (the bundle identifier is the id) with the AppImage's icons when the app runs as an AppImage and the person has not turned it off; the deb carries its own entry and is left alone. Categories are `Graphics;Photography;`, the same as the deb's from `bundle.category`.
+
+formDAM's page has no Tauri IPC at all (capabilities/default.json: the window shows loopback content from the engine), so the family's two commands `desktop_entry_status` and `desktop_entry_set` cannot be invoked from it. They are plain functions here and travel over the engine's control channel, like the menu bar icon and the keychain: the shell posts the status to `/api/internal/shell/display` before the window navigates to the engine, so the page's first ask already has it; a change from the page reaches the shell as `FORMDAM-CTRL DESKTOPON <nonce>` or `DESKTOPOFF <nonce>`, and the shell answers on the same endpoint with the nonce and the new status. On macOS and Windows the status function answers outcome none with appimage false, and the engine refuses a change. `serde` (derive) is a direct dependency for the file's `Serialize`; it was already in the tree through Tauri, so Cargo.lock only lists it under formdam-desktop.
+
 ### tauri.conf.json bundle.category and bundle.icon, icons/32x32.png, 128x128.png, 128x128@2x.png · the Linux menu entry has its category and icon sizes
 - refers-to: tauri.conf.json bundle.category, bundle.icon; icons/32x32.png, icons/128x128.png, icons/128x128@2x.png; ../.gitignore (the three un-ignored names)
 - kind: fix

@@ -14,6 +14,8 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::FilePath;
 use tauri_plugin_dialog::DialogExt;
 
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 mod engine_start;
 #[cfg(target_os = "linux")]
 mod system_wayland;
@@ -163,6 +165,33 @@ const KC_LEGACY: (&str, &str) = ("ai.nodemode.damp.vault", "damp");
 const POLKIT_ACTION: &str = "ai.nodemode.formdam.unlock";
 #[cfg(target_os = "linux")]
 const POLKIT_POLICY: &str = "/usr/share/polkit-1/actions/ai.nodemode.formdam.policy";
+
+#[cfg(target_os = "linux")]
+const DESKTOP: desktop_entry::Spec = desktop_entry::Spec {
+    id: "ai.nodemode.dam",
+    name: "FormDAM",
+    comment: "A library for every photo, video and asset you keep.",
+    categories: "Graphics;Photography;",
+};
+
+#[cfg(target_os = "linux")]
+fn desktop_entry_status(handle: &tauri::AppHandle) -> serde_json::Value {
+    let state = handle.state::<desktop_entry::DesktopEntry>();
+    serde_json::to_value(desktop_entry::status(handle, &state, &DESKTOP)).unwrap_or_default()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn desktop_entry_status(_handle: &tauri::AppHandle) -> serde_json::Value {
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
+}
+
+#[cfg(target_os = "linux")]
+fn desktop_entry_set(handle: &tauri::AppHandle, on: bool) {
+    let _ = desktop_entry::set_enabled(handle, &DESKTOP, on);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn desktop_entry_set(_handle: &tauri::AppHandle, _on: bool) {}
 
 #[cfg(target_os = "macos")]
 fn bio_available() -> bool {
@@ -541,6 +570,16 @@ fn handle_ctrl_line(port: u16, line: &str) {
                 serde_json::json!({ "nonce": nonce, "ok": ok, "stored": kc_present() }),
             );
         }
+        "DESKTOPON" | "DESKTOPOFF" => {
+            if let Some(h) = HANDLE.get() {
+                desktop_entry_set(h, kind == "DESKTOPON");
+                engine_post(
+                    port,
+                    "/api/internal/shell/display",
+                    serde_json::json!({ "nonce": nonce, "desktop_entry": desktop_entry_status(h) }),
+                );
+            }
+        }
         _ => {}
     }
 }
@@ -658,13 +697,18 @@ static HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new(
 fn main() {
     #[cfg(target_os = "linux")]
     system_wayland::use_system_wayland();
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Backend(Mutex::new(None)))
-        .manage(Tray(Mutex::new(None)))
+        .manage(Tray(Mutex::new(None)));
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(desktop_entry::DesktopEntry::default());
+    let app = builder
         .setup(|app| {
             let handle = app.handle().clone();
             let _ = HANDLE.set(handle.clone());
+            #[cfg(target_os = "linux")]
+            desktop_entry::sync(&handle, &DESKTOP);
 
             let about = AboutMetadataBuilder::new()
                 .name(Some("FormDAM"))
@@ -769,6 +813,11 @@ fn main() {
                 let started = spawned.and_then(|rx| read_port(&rx, &mut tail, shell_key()).map(|found| (found, rx)));
                 match started {
                     Ok((found, rx)) => {
+                        engine_post(
+                            found,
+                            "/api/internal/shell/display",
+                            serde_json::json!({ "desktop_entry": desktop_entry_status(&handle2) }),
+                        );
                         let url: tauri::Url = format!("http://127.0.0.1:{found}/#dam-key={}", shell_key())
                             .parse()
                             .expect("loopback url");

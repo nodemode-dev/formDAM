@@ -418,6 +418,8 @@ html.route-collections .sidebar {
   max-width: 70vw;
 }
 .toast-in { opacity: 1; transform: translateY(0); }
+.toast.has-action { display: flex; align-items: center; gap: var(--space-3); padding-right: 6px; pointer-events: auto; }
+.toast-action { flex: none; }
 .toast-error { border-color: rgba(229, 103, 79, 0.55); color: #f2a293; }
 
 .spin { animation: dam-spin 0.9s linear infinite; display: inline-flex; }

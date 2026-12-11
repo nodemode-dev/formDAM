@@ -1,5 +1,6 @@
 import { api } from "../../engine/api.js";
 import { prefGet, prefSet } from "../../engine/prefstore.js";
+import { desktopEntry, setDesktopEntry } from "../../engine/desktopentry.js";
 import { setPreloadHud } from "./grid.js";
 import {
   ACCENT_SWATCHES, DEFAULT_THEME, applyTheme, loadTheme, saveTheme, type ThemePrefs,
@@ -399,6 +400,25 @@ export function openSettings(): void {
     }
   });
 
+  const menuEntry: HTMLElement[] = [];
+  if (desktopEntry().appimage) {
+    const entryCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
+    entryCheck.checked = desktopEntry().enabled;
+    entryCheck.addEventListener("change", async () => {
+      try {
+        const next = await setDesktopEntry(entryCheck.checked);
+        entryCheck.checked = next.enabled;
+      } catch (err) {
+        entryCheck.checked = !entryCheck.checked;
+        toast(String((err as Error).message), "error");
+      }
+    });
+    menuEntry.push(
+      h("label", { class: "field-check" }, entryCheck, "Add to the applications menu (AppImage)"),
+      h("p", { class: "settings-hint" }, "formDAM keeps an entry with its icon in your applications menu that opens this AppImage, and moves it along if the file moves. Turning this off removes the entry and its icons."),
+    );
+  }
+
   const PANES: Array<{ key: string; label: string; icon: IconName; nodes: HTMLElement[] }> = [
     { key: "appearance", label: "Appearance", icon: "glass", nodes: [
       h("p", { class: "settings-section" }, "Accent color"),
@@ -440,6 +460,7 @@ export function openSettings(): void {
     { key: "app", label: "App", icon: "gear", nodes: [
       h("label", { class: "field-check" }, menubarCheck, "Show the menu bar icon (import photos, videos & folders even while the window is closed)"),
       h("p", { class: "settings-hint" }, "The menu bar icon offers Import Photos & Videos..., Import Folder... & Open formDAM. While it is enabled, closing the window hides formDAM instead of quitting; quit from the menu bar."),
+      ...menuEntry,
       h("label", { class: "field-check" }, hudCheck, "Show preload diagnostics (small live readout, bottom-right: pending tiles, queue, requests in flight, loaded runway ahead & behind in px, average load time)"),
       h("p", { class: "settings-hint" }, "If scrolling ever shows tiles loading in, screenshot that readout mid-scroll: it names the failing stage exactly. ahead & behind sitting at the full 13-row figure means the runway is genuinely loaded."),
       h("p", { class: "settings-section" }, "About formDAM"),
