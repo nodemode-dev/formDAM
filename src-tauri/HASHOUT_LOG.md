@@ -1,6 +1,13 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### tauri.conf.json bundle.icon order, ../backend/tests/test_build_tree_clean.py GENERATED · icon.png stays the window icon, and the build-tree test names a size that is still generated
+- refers-to: tauri.conf.json bundle.icon; ../backend/tests/test_build_tree_clean.py GENERATED
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+Two slips of the commit that added the 32, 128 and 256 px icons. Tauri's codegen takes the first PNG in `bundle.icon` as the window icon on Linux and macOS, so listing `32x32.png` first would have made the window and taskbar icon the 32 px one; `icon.png` (512 px) is first again, as before. And `test_generated_build_outputs_are_ignored` used `icons/32x32.png` as its sample of an icon size the build generates and Git ignores; that name is now a tracked source file let back in by `.gitignore`, so the test failed from that commit on. The sample is `icons/64x64.png`, which `npx @tauri-apps/cli icon` still makes and `.gitignore` still drops; the test checks the same rule.
+
 ### src/main.rs view_menu, on_menu_event · View with Zoom In, Zoom Out and Actual Size
 - refers-to: src/main.rs main (zoom_keys, view_menu, the menu's item list, on_menu_event)
 - kind: feat

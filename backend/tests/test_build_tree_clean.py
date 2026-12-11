@@ -5,7 +5,7 @@ from tests.support import REPO
 
 ICON_CALL = re.compile(r"@tauri-apps/cli@\S+\s+icon\s+(.*)")
 GENERATED = ["src-tauri/Info.plist", "src-tauri/icons/android/x.png", "src-tauri/icons/ios/x.png", "src-tauri/icons/iconassets/Assets.car",
-             "src-tauri/icons/icon.ico", "src-tauri/icons/icon.icns", "src-tauri/icons/32x32.png"]
+             "src-tauri/icons/icon.ico", "src-tauri/icons/icon.icns", "src-tauri/icons/64x64.png"]
 
 
 def tracked(path):
