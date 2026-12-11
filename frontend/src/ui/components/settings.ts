@@ -379,6 +379,8 @@ export function openSettings(): void {
       h("div", { class: "path-row" }, h("span", { class: "path-k" }, "Database"), h("code", { class: "path-v" }, info.db)),
       h("div", { class: "path-row" }, h("span", { class: "path-k" }, "Models"), h("code", { class: "path-v" }, info.models)),
     );
+  }).catch((err: Error) => {
+    libraryInfo.textContent = `Library info could not be read: ${err.message}`;
   });
 
   const keychainWrap = h("div", { class: "settings-keychain" });
@@ -413,6 +415,8 @@ export function openSettings(): void {
       input.focus();
     });
     keychainWrap.append(state, enableBtn);
+  }).catch((err: Error) => {
+    keychainWrap.append(h("p", { class: "settings-hint" }, `Device unlock could not be checked: ${err.message}`));
   });
 
   const menubarCheck = h("input", { type: "checkbox" }) as HTMLInputElement;

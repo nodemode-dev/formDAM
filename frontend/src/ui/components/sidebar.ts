@@ -107,7 +107,7 @@ export function mountSidebar(host: HTMLElement): void {
   const foot = h("div", { class: "side-foot" }, version, gearBtn);
   void api<{ version: string }>("/health").then((info) => {
     version.textContent = `v${info.version}`;
-  });
+  }).catch(() => undefined);
 
   const root = h(
     "nav",

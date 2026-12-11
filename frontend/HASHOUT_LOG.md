@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/settings.ts libraryInfo, keychainWrap; ui/components/sidebar.ts foot version · failed reads say so instead of waiting forever
+- refers-to: ui/components/settings.ts (the `/health` read, the keychain status read); ui/components/sidebar.ts mountSidebar (the foot's `/health` read)
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+Found while adding the version to About. Settings > Library said "Loading library info..." for good, and Vault & Keychain stayed empty, when the engine refused or failed those reads (a library switch in progress, a restarted engine), and each left an unhandled promise rejection in the console; the side panel's version read did the same. The Library pane now names the error in place of the loading line, the keychain section says device unlock could not be checked and why, and the side panel's version simply stays blank.
+
 ### ui/components/sidebar.ts side-brand, ui/components/settings.ts About · by nodemode.ai beside the name, the version in About
 - refers-to: ui/components/sidebar.ts mountSidebar (.side-brand .brand-by); styles/app.css .side-brand .brand-by; ui/components/settings.ts aboutVersion, the App pane's About formDAM; ../src-tauri/src/main.rs the About metadata's version
 - kind: feature
