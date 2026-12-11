@@ -1,6 +1,13 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### tauri.conf.json bundle.category and bundle.icon, icons/32x32.png, 128x128.png, 128x128@2x.png · the Linux menu entry has its category and icon sizes
+- refers-to: tauri.conf.json bundle.category, bundle.icon; icons/32x32.png, icons/128x128.png, icons/128x128@2x.png; ../.gitignore (the three un-ignored names)
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+formcompiler checks every Linux package's menu entry and fails a release whose entry lacks Type, Name, Exec or Icon, and warns when Categories or StartupWMClass is missing. formDAM gave Tauri no category, so the deb's and the AppImage's entries had no Categories line, and only the 512 px icon, so menus and docks scaled it down. `bundle.category` is `Photography`, which Tauri writes as the freedesktop categories, and the icon list now names the three sizes Tauri copies into `usr/share/icons/hicolor`. They were made from `icons/icon.png` with the same `@tauri-apps/cli@2.12.3 icon` the build scripts use for the ico, and are committed: `.gitignore` drops generated `[0-9]*.png` files, so the three names are let back in, and the macOS and Windows builds need every listed icon present as well. `targets` stays `app` and `dmg`; the Linux and Windows scripts pass `--bundles`.
+
 ### src/system_wayland.rs, src/main.rs main · the AppImage uses the system's Wayland libraries
 - refers-to: src/system_wayland.rs (use_system_wayland, FORMDAM_BUNDLED_WAYLAND); src/main.rs main (the first call)
 - kind: fix
