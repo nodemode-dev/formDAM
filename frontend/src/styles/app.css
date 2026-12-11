@@ -695,6 +695,9 @@ html.vibrancy #app { background: var(--vib-body, rgba(10,6,3,0.46)); }
   .thumb-wait::after { animation: none; opacity: 0; }
 }
 
+.scale-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 4px 0 8px; }
+.scale-custom { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 13px; }
+.scale-custom .field-input.scale-field { min-width: 0; width: 76px; font-variant-numeric: tabular-nums; }
 .preset-bar { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-2); }
 .preset-bar .text-field { flex: 1; }
 .preset-list { display: flex; flex-direction: column; gap: 6px; }

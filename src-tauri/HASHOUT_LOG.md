@@ -1,6 +1,13 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### src/main.rs view_menu, on_menu_event · View with Zoom In, Zoom Out and Actual Size
+- refers-to: src/main.rs main (zoom_keys, view_menu, the menu's item list, on_menu_event)
+- kind: feat
+- logged: v1.34.0 · 2026-12-11
+
+A View menu sits between Edit and Window. Its three items send `dam-menu` with `zoom-in`, `zoom-out` or `zoom-reset` into the page, the same way Settings... is sent; the page changes the scale and the engine hands it back to `ui_scale_set`. On macOS the items carry CmdOrCtrl with =, - and 0, and the menu bar takes those keys before the page sees them. On Linux and Windows they carry no keys, because the window's page answers Ctrl with =, - and 0 itself, and a menu accelerator as well would zoom twice for one press. `on_menu_event` now maps ids to the event name in one place.
+
 ### src/ui_scale.rs, src/main.rs on_page_load, handle_ctrl_line UISCALE · the interface size is the window's page zoom
 - refers-to: src/ui_scale.rs (the family's, unchanged); src/main.rs main (the window's on_page_load, the display post), handle_ctrl_line UISCALE
 - kind: feat

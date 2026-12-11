@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::sync::Mutex;
 
-use tauri::menu::{AboutMetadataBuilder, MenuBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::menu::{AboutMetadataBuilder, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 
 use tauri::image::Image;
@@ -747,6 +747,16 @@ fn main() {
                 .paste()
                 .select_all()
                 .build()?;
+            let zoom_keys: [Option<&str>; 3] = if cfg!(target_os = "macos") {
+                [Some("CmdOrCtrl+="), Some("CmdOrCtrl+-"), Some("CmdOrCtrl+0")]
+            } else {
+                [None; 3]
+            };
+            let view_menu = SubmenuBuilder::new(app, "View")
+                .item(&MenuItem::with_id(app, "view-zoom-in", "Zoom In", true, zoom_keys[0])?)
+                .item(&MenuItem::with_id(app, "view-zoom-out", "Zoom Out", true, zoom_keys[1])?)
+                .item(&MenuItem::with_id(app, "view-zoom-reset", "Actual Size", true, zoom_keys[2])?)
+                .build()?;
             let window_menu = SubmenuBuilder::new(app, "Window")
                 .minimize()
                 .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
@@ -756,16 +766,21 @@ fn main() {
             #[cfg(target_os = "macos")]
             window_menu.set_as_windows_menu_for_nsapp()?;
             let menu = MenuBuilder::new(app)
-                .items(&[&app_menu, &edit_menu, &window_menu])
+                .items(&[&app_menu, &edit_menu, &view_menu, &window_menu])
                 .build()?;
             app.set_menu(menu)?;
             app.on_menu_event(|handle, event| {
-                if event.id().as_ref() == "open-settings" {
-                    if let Some(win) = handle.get_webview_window("main") {
-                        let _ = win.eval(
-                            "window.dispatchEvent(new CustomEvent('dam-menu',{detail:'settings'}))",
-                        );
-                    }
+                let detail = match event.id().as_ref() {
+                    "open-settings" => "settings",
+                    "view-zoom-in" => "zoom-in",
+                    "view-zoom-out" => "zoom-out",
+                    "view-zoom-reset" => "zoom-reset",
+                    _ => return,
+                };
+                if let Some(win) = handle.get_webview_window("main") {
+                    let _ = win.eval(format!(
+                        "window.dispatchEvent(new CustomEvent('dam-menu',{{detail:'{detail}'}}))"
+                    ));
                 }
             });
 

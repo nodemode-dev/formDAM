@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/settings.ts Interface size, main.ts dam-menu and keydown · presets, a custom size, the View menu and the keys
+- refers-to: ui/components/settings.ts (scaleRow, scaleInput, markScale, onScale, scaleBar, the Appearance pane); main.ts (dam-menu zoom-in, zoom-out, zoom-reset; menuBarZooms, the keydown with scaleChord); styles/app.css .scale-bar, .scale-custom; ../src-tauri/src/main.rs view_menu, on_menu_event
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+Settings > Appearance opens with Interface size: the six presets as the app's existing chip row and a number field from 50 to 200 (%), applied on change, kept in step with the menu and the keys through `formai:ui-scale` (the listener leaves with the modal). The native menu gains View with Zoom In, Zoom Out and Actual Size; they reach the page as `dam-menu` events, as the app menu's Settings item already does. Ctrl or Cmd with =, - and 0 meant nothing in formDAM (the grid and the viewer zoom with Ctrl and the wheel), so `scaleChord` takes them. In the Mac app the menu items carry those keys and run them, so the page leaves them alone there (`menuBarZooms`); on Linux and Windows the items carry no keys and the page handles them, so one press never zooms twice. Checked in a browser tab at 75% and at 150% (1728 by 972): the library, Settings and the App pane neither clip nor overlap. At 150% in a window narrower than about 1470 px the top bar crowds exactly as an unscaled window under formDAM's 980 px minimum does, which is the family's known limit that the minimum size does not grow with the scale.
+
 ### ui/ui-scale.ts, engine/scalehost.ts, main.ts · the interface size before the library paints
 - refers-to: ui/ui-scale.ts (the family's file; useScaleBridge, tauriInvoke); engine/scalehost.ts (new) scaleHost, shellScale; main.ts (the boot after initPrefs)
 - kind: feature

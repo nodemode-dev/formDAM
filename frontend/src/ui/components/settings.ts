@@ -1,6 +1,7 @@
 import { api } from "../../engine/api.js";
 import { prefGet, prefSet } from "../../engine/prefstore.js";
 import { desktopEntry, setDesktopEntry } from "../../engine/desktopentry.js";
+import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS } from "../ui-scale.js";
 import { setPreloadHud } from "./grid.js";
 import {
   ACCENT_SWATCHES, DEFAULT_THEME, applyTheme, loadTheme, saveTheme, type ThemePrefs,
@@ -32,7 +33,40 @@ const SLIDERS: Array<{ key: keyof ThemePrefs["glass"]; label: string; min: numbe
 
 export function openSettings(): void {
   const prefs = loadTheme();
-  const modal = openModal("Settings", 780);
+  const modal = openModal("Settings", 780, () => document.removeEventListener(UI_SCALE_EVENT, onScale));
+
+  const scaleRow = h("div", { class: "chip-row scale-row" });
+  const scaleInput = h("input", {
+    type: "number", class: "field-input compact scale-field", min: String(UI_SCALE_MIN * 100), max: String(UI_SCALE_MAX * 100), step: "5",
+    "aria-label": "Custom interface size in percent",
+  }) as HTMLInputElement;
+  function markScale(scale: number): void {
+    scaleRow.querySelectorAll<HTMLElement>("button").forEach((node) => {
+      node.classList.toggle("active", Number(node.dataset.scale) === scale);
+    });
+    if (document.activeElement !== scaleInput) scaleInput.value = String(Math.round(scale * 100));
+  }
+  function onScale(event: Event): void {
+    markScale((event as CustomEvent<{ scale: number }>).detail.scale);
+  }
+  for (const preset of UI_SCALE_PRESETS) {
+    const chip = h("button", { type: "button" }, `${Math.round(preset * 100)}%`);
+    chip.dataset.scale = String(preset);
+    chip.addEventListener("click", () => {
+      void setScale(preset).catch((err: Error) => toast(err.message, "error"));
+    });
+    scaleRow.append(chip);
+  }
+  scaleInput.addEventListener("change", () => {
+    const percent = Number(scaleInput.value);
+    if (!Number.isFinite(percent) || scaleInput.value === "") return;
+    void setScale(percent / 100).then((scale) => {
+      scaleInput.value = String(Math.round(scale * 100));
+    }).catch((err: Error) => toast(err.message, "error"));
+  });
+  document.addEventListener(UI_SCALE_EVENT, onScale);
+  markScale(readScale());
+  const scaleBar = h("div", { class: "scale-bar" }, scaleRow, h("label", { class: "scale-custom" }, scaleInput, h("span", {}, "%")));
 
   const swatchRow = h("div", { class: "swatch-row" });
   const customInput = h("input", { type: "color", class: "swatch swatch-custom", value: prefs.accent, "aria-label": "Custom accent" }) as HTMLInputElement;
@@ -421,6 +455,9 @@ export function openSettings(): void {
 
   const PANES: Array<{ key: string; label: string; icon: IconName; nodes: HTMLElement[] }> = [
     { key: "appearance", label: "Appearance", icon: "glass", nodes: [
+      h("p", { class: "settings-section" }, "Interface size"),
+      scaleBar,
+      h("p", { class: "settings-hint" }, "Makes all of formDAM larger or smaller: pick a size or type one from 50 to 200%. View > Zoom In, Zoom Out and Actual Size, or Ctrl (Cmd on a Mac) with +, - and 0, do the same."),
       h("p", { class: "settings-section" }, "Accent color"),
       swatchRow,
       h("label", { class: "field-check" }, oledCheck, "AMOLED Black (true black for OLED screens)"),
