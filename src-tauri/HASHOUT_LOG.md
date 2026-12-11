@@ -1,6 +1,13 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### windows/hooks.nsh, tauri.conf.json bundle.windows.nsis · the installer ends a running engine first
+- refers-to: windows/hooks.nsh (NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL); tauri.conf.json bundle.windows.nsis.installerHooks
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+The engine is its own program, `formdam-backend.exe`, shipped as a resource folder rather than `externalBin`, so the NSIS installer's own check for a running app does not see it. An engine left running (the app ended by force, or a crash that skipped the job object in `win_job.rs`) holds its files open, and the installer then stops on a file it cannot replace. Both hooks run `taskkill /F /T /IM formdam-backend.exe` from the system folder, ignore its exit code (no engine running is the usual case) and wait 800 ms for Windows to release the files. The same file as formpdf's, with the engine's name.
+
 ### ../setup/build_linux_app · the AppImage tool is shown every library folder of the engine
 - refers-to: ../setup/build_linux_app (`appimage()`: the folders put on `LD_LIBRARY_PATH`)
 - kind: fix
