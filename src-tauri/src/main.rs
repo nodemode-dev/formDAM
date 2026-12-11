@@ -15,6 +15,8 @@ use tauri_plugin_dialog::FilePath;
 use tauri_plugin_dialog::DialogExt;
 
 mod engine_start;
+#[cfg(target_os = "linux")]
+mod system_wayland;
 #[cfg(windows)]
 mod win_job;
 
@@ -654,6 +656,8 @@ fn engine_failed(handle: &tauri::AppHandle, failure: engine_start::Failure, tail
 static HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Backend(Mutex::new(None)))

@@ -1,6 +1,13 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### src/system_wayland.rs, src/main.rs main · the AppImage uses the system's Wayland libraries
+- refers-to: src/system_wayland.rs (use_system_wayland, FORMDAM_BUNDLED_WAYLAND); src/main.rs main (the first call)
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+The family's file from FormVis 2.10.1, with formDAM's variable and name. The AppImage carries the build machine's libwayland copies; a newer system's Mesa EGL driver needs its own, and WebKitGTK then stops at start with "Could not create default EGL display: EGL_BAD_PARAMETER", on X11 too. When `APPDIR` is set and the AppImage holds a copy the system also has, the window starts itself once more with the system's copies in `LD_PRELOAD`. It runs first in `main()`, before the builder, so nothing has been opened or started yet when it replaces the process; the engine the window starts later inherits `LD_PRELOAD` and never loads Wayland, so it is unaffected. `FORMDAM_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. The deb sets no `APPDIR`, so nothing changes there.
+
 ### windows/hooks.nsh, tauri.conf.json bundle.windows.nsis · the installer ends a running engine first
 - refers-to: windows/hooks.nsh (NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL); tauri.conf.json bundle.windows.nsis.installerHooks
 - kind: fix
