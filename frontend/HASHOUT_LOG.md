@@ -1,5 +1,47 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### ui/components/settings.ts libraryInfo, keychainWrap; ui/components/sidebar.ts foot version · failed reads say so instead of waiting forever
+- refers-to: ui/components/settings.ts (the `/health` read, the keychain status read); ui/components/sidebar.ts mountSidebar (the foot's `/health` read)
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+Found while adding the version to About. Settings > Library said "Loading library info..." for good, and Vault & Keychain stayed empty, when the engine refused or failed those reads (a library switch in progress, a restarted engine), and each left an unhandled promise rejection in the console; the side panel's version read did the same. The Library pane now names the error in place of the loading line, the keychain section says device unlock could not be checked and why, and the side panel's version simply stays blank.
+
+### ui/components/sidebar.ts side-brand, ui/components/settings.ts About · by nodemode.ai beside the name, the version in About
+- refers-to: ui/components/sidebar.ts mountSidebar (.side-brand .brand-by); styles/app.css .side-brand .brand-by; ui/components/settings.ts aboutVersion, the App pane's About formDAM; ../src-tauri/src/main.rs the About metadata's version
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+formDAM has no separate home screen: the library opens first, beside the side panel, so the family's home header (FormDeck's `fd-home-brand`: mark, name, "by nodemode.ai") goes into the side panel's existing brand row, which already held formDAM's own icon and name. The new span is muted, 12 px and regular weight like FormDeck's, and is in the row from the first paint. Settings > App > About formDAM now names the version first; it comes from the engine's `/health`, whose version is `app.config.VERSION`, read from frontend/package.json, the same number the side panel's foot shows. The line and its "Version" word are there when the pane opens; only the number fills in. The native About dialog names `CARGO_PKG_VERSION`, which the release bump keeps equal to it.
+
+### ui/components/settings.ts Interface size, main.ts dam-menu and keydown · presets, a custom size, the View menu and the keys
+- refers-to: ui/components/settings.ts (scaleRow, scaleInput, markScale, onScale, scaleBar, the Appearance pane); main.ts (dam-menu zoom-in, zoom-out, zoom-reset; menuBarZooms, the keydown with scaleChord); styles/app.css .scale-bar, .scale-custom; ../src-tauri/src/main.rs view_menu, on_menu_event
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+Settings > Appearance opens with Interface size: the six presets as the app's existing chip row and a number field from 50 to 200 (%), applied on change, kept in step with the menu and the keys through `formai:ui-scale` (the listener leaves with the modal). The native menu gains View with Zoom In, Zoom Out and Actual Size; they reach the page as `dam-menu` events, as the app menu's Settings item already does. Ctrl or Cmd with =, - and 0 meant nothing in formDAM (the grid and the viewer zoom with Ctrl and the wheel), so `scaleChord` takes them. In the Mac app the menu items carry those keys and run them, so the page leaves them alone there (`menuBarZooms`); on Linux and Windows the items carry no keys and the page handles them, so one press never zooms twice. Checked in a browser tab at 75% and at 150% (1728 by 972): the library, Settings and the App pane neither clip nor overlap. At 150% in a window narrower than about 1470 px the top bar crowds exactly as an unscaled window under formDAM's 980 px minimum does, which is the family's known limit that the minimum size does not grow with the scale.
+
+### ui/ui-scale.ts, engine/scalehost.ts, main.ts · the interface size before the library paints
+- refers-to: ui/ui-scale.ts (the family's file; useScaleBridge, tauriInvoke); engine/scalehost.ts (new) scaleHost, shellScale; main.ts (the boot after initPrefs)
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+The family's ui-scale.ts with one change: `tauriInvoke()` no longer looks for `__TAURI_INTERNALS__`. formDAM's window is loopback content that gets no Tauri IPC, and Tauri may still inject that object into it, where every invoke would be refused, so the file would think it runs in the app and then fail on each change. Instead main.ts asks the engine (`scaleHost`, in parallel with the prefs) whether the desktop shell is attached; if it is, `useScaleBridge(shellScale)` routes the file's two commands through `/api/system/ui-scale`, and `syncScale` takes the shell's saved value. `bootScale` then runs before anything is mounted: in the app it does nothing (the shell already zoomed the page as it started loading), in a browser tab it applies the CSS zoom kept in that tab's storage. The engine's port changes with every launch, so the window's own storage never holds the app's scale; the shell's file does.
+
+Removed lines:
+
+```ts
+  const internals = (window as unknown as { __TAURI_INTERNALS__?: { invoke?: Invoke } }).__TAURI_INTERNALS__;
+  return typeof internals?.invoke === 'function' ? internals.invoke : null;
+```
+
+### engine/desktopentry.ts, main.ts, ui/toast.ts, ui/components/settings.ts · the applications menu notice and its switch
+- refers-to: engine/desktopentry.ts (new) desktopEntry, loadDesktopEntry, setDesktopEntry; main.ts (the notice after the first route); ui/toast.ts ToastAction, toast(action, ms); styles/app.css .toast.has-action, .toast-action; ui/components/settings.ts App pane menuEntry
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+When the AppImage has just added itself to the applications menu, the window says so once with the app's own toast: "formDAM was added to your applications menu. You can remove it now or turn this off at any time in Settings.", with a Remove button, for 12 s. The toast gained an optional action button and duration; a toast with an action takes pointer events, the others stay click-through as before. The status is asked once at start and kept in engine/desktopentry.ts, so Settings > App builds the "Add to the applications menu (AppImage)" switch synchronously and only when the shell runs as an AppImage: nothing appears or moves after the pane opens. A failed change puts the switch back and shows the engine's reason.
+
 ### ui/contextmenu.ts · menus opened at a point keep to the window, take a cap and show the more-below hint
 - refers-to: contextmenu.ts MENU_SHARE, MENU_PAD, menuCap, MORE_SVG, openContextMenu (list, more, showMore, placement, resize dismiss); styles/app.css .ctx-menu, @property --menu-more, .ctx-menu-list, .ctx-menu-more, .has-more, .no-fade
 - kind: fix

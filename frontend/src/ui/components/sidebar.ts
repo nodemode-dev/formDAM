@@ -107,12 +107,12 @@ export function mountSidebar(host: HTMLElement): void {
   const foot = h("div", { class: "side-foot" }, version, gearBtn);
   void api<{ version: string }>("/health").then((info) => {
     version.textContent = `v${info.version}`;
-  });
+  }).catch(() => undefined);
 
   const root = h(
     "nav",
     { class: "sidebar" },
-    h("div", { class: "side-brand" }, h("img", { class: "brand-mark", src: "/formDAM-icon.png", alt: "formDAM" }), h("span", {}, "formDAM")),
+    h("div", { class: "side-brand" }, h("img", { class: "brand-mark", src: "/formDAM-icon.png", alt: "formDAM" }), h("span", {}, "formDAM"), h("span", { class: "brand-by", translate: "no" }, "by nodemode.ai")),
     row({ label: "Library", icon: "grid", hash: "#/library" }),
     row({ label: "Collections", icon: "shapes", hash: "#/collections" }),
     h("div", { class: "side-section" }, h("p", { class: "side-title" }, "Pinned"), ...PINNED.map(row), pinsWrap),

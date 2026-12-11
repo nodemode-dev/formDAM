@@ -1,6 +1,59 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### tauri.conf.json bundle.icon order, ../backend/tests/test_build_tree_clean.py GENERATED · icon.png stays the window icon, and the build-tree test names a size that is still generated
+- refers-to: tauri.conf.json bundle.icon; ../backend/tests/test_build_tree_clean.py GENERATED
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+Two slips of the commit that added the 32, 128 and 256 px icons. Tauri's codegen takes the first PNG in `bundle.icon` as the window icon on Linux and macOS, so listing `32x32.png` first would have made the window and taskbar icon the 32 px one; `icon.png` (512 px) is first again, as before. And `test_generated_build_outputs_are_ignored` used `icons/32x32.png` as its sample of an icon size the build generates and Git ignores; that name is now a tracked source file let back in by `.gitignore`, so the test failed from that commit on. The sample is `icons/64x64.png`, which `npx @tauri-apps/cli icon` still makes and `.gitignore` still drops; the test checks the same rule.
+
+### src/main.rs view_menu, on_menu_event · View with Zoom In, Zoom Out and Actual Size
+- refers-to: src/main.rs main (zoom_keys, view_menu, the menu's item list, on_menu_event)
+- kind: feat
+- logged: v1.34.0 · 2026-12-11
+
+A View menu sits between Edit and Window. Its three items send `dam-menu` with `zoom-in`, `zoom-out` or `zoom-reset` into the page, the same way Settings... is sent; the page changes the scale and the engine hands it back to `ui_scale_set`. On macOS the items carry CmdOrCtrl with =, - and 0, and the menu bar takes those keys before the page sees them. On Linux and Windows they carry no keys, because the window's page answers Ctrl with =, - and 0 itself, and a menu accelerator as well would zoom twice for one press. `on_menu_event` now maps ids to the event name in one place.
+
+### src/ui_scale.rs, src/main.rs on_page_load, handle_ctrl_line UISCALE · the interface size is the window's page zoom
+- refers-to: src/ui_scale.rs (the family's, unchanged); src/main.rs main (the window's on_page_load, the display post), handle_ctrl_line UISCALE
+- kind: feat
+- logged: v1.34.0 · 2026-12-11
+
+The family's file, copied as it is: the scale lives in `ui-scale.json` in the app's config folder and is the web view's own zoom, so text stays sharp and each monitor's scaling still applies on top. `apply` runs from the window's existing `on_page_load`, chained before the splash reveal, on `Started` and only for pages from the engine (`127.0.0.1`), so the window never paints the library at the wrong size and the splash is never zoomed or clipped.
+
+As with the menu entry, the page cannot invoke `ui_scale_get` or `ui_scale_set`, so they are not registered as commands and no `core:webview:allow-set-webview-zoom` permission is added: no page in this window may call Tauri, and the zoom is only ever set from Rust. The shell sends the saved scale with its first post to `/api/internal/shell/display` (through `ui_scale_get`), and the engine passes a change from the page back as `FORMDAM-CTRL UISCALE <scale>`, which runs `ui_scale_set` on the main thread: it writes the file and zooms the window at once.
+
+### src/desktop_entry.rs, src/main.rs DESKTOP, desktop_entry_status, desktop_entry_set, handle_ctrl_line · the AppImage adds itself to the applications menu
+- refers-to: src/desktop_entry.rs (the family's, unchanged); src/main.rs DESKTOP, desktop_entry_status, desktop_entry_set, main (manage, sync in setup, the post before the window navigates), handle_ctrl_line (DESKTOPON, DESKTOPOFF); Cargo.toml serde
+- kind: feat
+- logged: v1.34.0 · 2026-12-11
+
+The family's file, copied as it is. `sync` runs in `setup` on Linux, after `system_wayland` has restarted the process if it had to, and writes `~/.local/share/applications/ai.nodemode.dam.desktop` (the bundle identifier is the id) with the AppImage's icons when the app runs as an AppImage and the person has not turned it off; the deb carries its own entry and is left alone. Categories are `Graphics;Photography;`, the same as the deb's from `bundle.category`.
+
+formDAM's page has no Tauri IPC at all (capabilities/default.json: the window shows loopback content from the engine), so the family's two commands `desktop_entry_status` and `desktop_entry_set` cannot be invoked from it. They are plain functions here and travel over the engine's control channel, like the menu bar icon and the keychain: the shell posts the status to `/api/internal/shell/display` before the window navigates to the engine, so the page's first ask already has it; a change from the page reaches the shell as `FORMDAM-CTRL DESKTOPON <nonce>` or `DESKTOPOFF <nonce>`, and the shell answers on the same endpoint with the nonce and the new status. On macOS and Windows the status function answers outcome none with appimage false, and the engine refuses a change. `serde` (derive) is a direct dependency for the file's `Serialize`; it was already in the tree through Tauri, so Cargo.lock only lists it under formdam-desktop.
+
+### tauri.conf.json bundle.category and bundle.icon, icons/32x32.png, 128x128.png, 128x128@2x.png · the Linux menu entry has its category and icon sizes
+- refers-to: tauri.conf.json bundle.category, bundle.icon; icons/32x32.png, icons/128x128.png, icons/128x128@2x.png; ../.gitignore (the three un-ignored names)
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+formcompiler checks every Linux package's menu entry and fails a release whose entry lacks Type, Name, Exec or Icon, and warns when Categories or StartupWMClass is missing. formDAM gave Tauri no category, so the deb's and the AppImage's entries had no Categories line, and only the 512 px icon, so menus and docks scaled it down. `bundle.category` is `Photography`, which Tauri writes as the freedesktop categories, and the icon list now names the three sizes Tauri copies into `usr/share/icons/hicolor`. They were made from `icons/icon.png` with the same `@tauri-apps/cli@2.12.3 icon` the build scripts use for the ico, and are committed: `.gitignore` drops generated `[0-9]*.png` files, so the three names are let back in, and the macOS and Windows builds need every listed icon present as well. `targets` stays `app` and `dmg`; the Linux and Windows scripts pass `--bundles`.
+
+### src/system_wayland.rs, src/main.rs main · the AppImage uses the system's Wayland libraries
+- refers-to: src/system_wayland.rs (use_system_wayland, FORMDAM_BUNDLED_WAYLAND); src/main.rs main (the first call)
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+The family's file from FormVis 2.10.1, with formDAM's variable and name. The AppImage carries the build machine's libwayland copies; a newer system's Mesa EGL driver needs its own, and WebKitGTK then stops at start with "Could not create default EGL display: EGL_BAD_PARAMETER", on X11 too. When `APPDIR` is set and the AppImage holds a copy the system also has, the window starts itself once more with the system's copies in `LD_PRELOAD`. It runs first in `main()`, before the builder, so nothing has been opened or started yet when it replaces the process; the engine the window starts later inherits `LD_PRELOAD` and never loads Wayland, so it is unaffected. `FORMDAM_BUNDLED_WAYLAND=1` keeps the AppImage's own copies. The deb sets no `APPDIR`, so nothing changes there.
+
+### windows/hooks.nsh, tauri.conf.json bundle.windows.nsis · the installer ends a running engine first
+- refers-to: windows/hooks.nsh (NSIS_HOOK_PREINSTALL, NSIS_HOOK_PREUNINSTALL); tauri.conf.json bundle.windows.nsis.installerHooks
+- kind: fix
+- logged: v1.34.0 · 2026-12-11
+
+The engine is its own program, `formdam-backend.exe`, shipped as a resource folder rather than `externalBin`, so the NSIS installer's own check for a running app does not see it. An engine left running (the app ended by force, or a crash that skipped the job object in `win_job.rs`) holds its files open, and the installer then stops on a file it cannot replace. Both hooks run `taskkill /F /T /IM formdam-backend.exe` from the system folder, ignore its exit code (no engine running is the usual case) and wait 800 ms for Windows to release the files. The same file as formpdf's, with the engine's name.
+
 ### ../setup/build_linux_app · the AppImage tool is shown every library folder of the engine
 - refers-to: ../setup/build_linux_app (`appimage()`: the folders put on `LD_LIBRARY_PATH`)
 - kind: fix

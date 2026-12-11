@@ -1,5 +1,7 @@
 import { api } from "../../engine/api.js";
 import { prefGet, prefSet } from "../../engine/prefstore.js";
+import { desktopEntry, setDesktopEntry } from "../../engine/desktopentry.js";
+import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS } from "../ui-scale.js";
 import { setPreloadHud } from "./grid.js";
 import {
   ACCENT_SWATCHES, DEFAULT_THEME, applyTheme, loadTheme, saveTheme, type ThemePrefs,
@@ -31,7 +33,40 @@ const SLIDERS: Array<{ key: keyof ThemePrefs["glass"]; label: string; min: numbe
 
 export function openSettings(): void {
   const prefs = loadTheme();
-  const modal = openModal("Settings", 780);
+  const modal = openModal("Settings", 780, () => document.removeEventListener(UI_SCALE_EVENT, onScale));
+
+  const scaleRow = h("div", { class: "chip-row scale-row" });
+  const scaleInput = h("input", {
+    type: "number", class: "field-input compact scale-field", min: String(UI_SCALE_MIN * 100), max: String(UI_SCALE_MAX * 100), step: "5",
+    "aria-label": "Custom interface size in percent",
+  }) as HTMLInputElement;
+  function markScale(scale: number): void {
+    scaleRow.querySelectorAll<HTMLElement>("button").forEach((node) => {
+      node.classList.toggle("active", Number(node.dataset.scale) === scale);
+    });
+    if (document.activeElement !== scaleInput) scaleInput.value = String(Math.round(scale * 100));
+  }
+  function onScale(event: Event): void {
+    markScale((event as CustomEvent<{ scale: number }>).detail.scale);
+  }
+  for (const preset of UI_SCALE_PRESETS) {
+    const chip = h("button", { type: "button" }, `${Math.round(preset * 100)}%`);
+    chip.dataset.scale = String(preset);
+    chip.addEventListener("click", () => {
+      void setScale(preset).catch((err: Error) => toast(err.message, "error"));
+    });
+    scaleRow.append(chip);
+  }
+  scaleInput.addEventListener("change", () => {
+    const percent = Number(scaleInput.value);
+    if (!Number.isFinite(percent) || scaleInput.value === "") return;
+    void setScale(percent / 100).then((scale) => {
+      scaleInput.value = String(Math.round(scale * 100));
+    }).catch((err: Error) => toast(err.message, "error"));
+  });
+  document.addEventListener(UI_SCALE_EVENT, onScale);
+  markScale(readScale());
+  const scaleBar = h("div", { class: "scale-bar" }, scaleRow, h("label", { class: "scale-custom" }, scaleInput, h("span", {}, "%")));
 
   const swatchRow = h("div", { class: "swatch-row" });
   const customInput = h("input", { type: "color", class: "swatch swatch-custom", value: prefs.accent, "aria-label": "Custom accent" }) as HTMLInputElement;
@@ -336,12 +371,16 @@ export function openSettings(): void {
   });
 
   const libraryInfo = h("div", { class: "settings-paths" }, "Loading library info...");
-  void api<{ library: string; db: string; models: string }>("/health").then((info) => {
+  const aboutVersion = h("span", { translate: "no" }, "");
+  void api<{ version: string; library: string; db: string; models: string }>("/health").then((info) => {
+    aboutVersion.textContent = `v${info.version}`;
     libraryInfo.replaceChildren(
       h("div", { class: "path-row" }, h("span", { class: "path-k" }, "Library"), h("code", { class: "path-v" }, info.library)),
       h("div", { class: "path-row" }, h("span", { class: "path-k" }, "Database"), h("code", { class: "path-v" }, info.db)),
       h("div", { class: "path-row" }, h("span", { class: "path-k" }, "Models"), h("code", { class: "path-v" }, info.models)),
     );
+  }).catch((err: Error) => {
+    libraryInfo.textContent = `Library info could not be read: ${err.message}`;
   });
 
   const keychainWrap = h("div", { class: "settings-keychain" });
@@ -376,6 +415,8 @@ export function openSettings(): void {
       input.focus();
     });
     keychainWrap.append(state, enableBtn);
+  }).catch((err: Error) => {
+    keychainWrap.append(h("p", { class: "settings-hint" }, `Device unlock could not be checked: ${err.message}`));
   });
 
   const menubarCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
@@ -399,8 +440,30 @@ export function openSettings(): void {
     }
   });
 
+  const menuEntry: HTMLElement[] = [];
+  if (desktopEntry().appimage) {
+    const entryCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
+    entryCheck.checked = desktopEntry().enabled;
+    entryCheck.addEventListener("change", async () => {
+      try {
+        const next = await setDesktopEntry(entryCheck.checked);
+        entryCheck.checked = next.enabled;
+      } catch (err) {
+        entryCheck.checked = !entryCheck.checked;
+        toast(String((err as Error).message), "error");
+      }
+    });
+    menuEntry.push(
+      h("label", { class: "field-check" }, entryCheck, "Add to the applications menu (AppImage)"),
+      h("p", { class: "settings-hint" }, "formDAM keeps an entry with its icon in your applications menu that opens this AppImage, and moves it along if the file moves. Turning this off removes the entry and its icons."),
+    );
+  }
+
   const PANES: Array<{ key: string; label: string; icon: IconName; nodes: HTMLElement[] }> = [
     { key: "appearance", label: "Appearance", icon: "glass", nodes: [
+      h("p", { class: "settings-section" }, "Interface size"),
+      scaleBar,
+      h("p", { class: "settings-hint" }, "Makes all of formDAM larger or smaller: pick a size or type one from 50 to 200%. View > Zoom In, Zoom Out and Actual Size, or Ctrl (Cmd on a Mac) with +, - and 0, do the same."),
       h("p", { class: "settings-section" }, "Accent color"),
       swatchRow,
       h("label", { class: "field-check" }, oledCheck, "AMOLED Black (true black for OLED screens)"),
@@ -440,9 +503,11 @@ export function openSettings(): void {
     { key: "app", label: "App", icon: "gear", nodes: [
       h("label", { class: "field-check" }, menubarCheck, "Show the menu bar icon (import photos, videos & folders even while the window is closed)"),
       h("p", { class: "settings-hint" }, "The menu bar icon offers Import Photos & Videos..., Import Folder... & Open formDAM. While it is enabled, closing the window hides formDAM instead of quitting; quit from the menu bar."),
+      ...menuEntry,
       h("label", { class: "field-check" }, hudCheck, "Show preload diagnostics (small live readout, bottom-right: pending tiles, queue, requests in flight, loaded runway ahead & behind in px, average load time)"),
       h("p", { class: "settings-hint" }, "If scrolling ever shows tiles loading in, screenshot that readout mid-scroll: it names the failing stage exactly. ahead & behind sitting at the full 13-row figure means the runway is genuinely loaded."),
       h("p", { class: "settings-section" }, "About formDAM"),
+      h("p", { class: "settings-hint" }, "Version ", aboutVersion),
       h("p", { class: "settings-hint", translate: "no" }, "by nodemode.ai"),
       h("p", { class: "settings-hint" }, "Open-source, local-first photo library and asset manager. Apache-2.0 licence; every component and its licence is listed in LICENSES.md."),
       h("details", { class: "settings-notices" },

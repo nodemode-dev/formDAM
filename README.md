@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <img alt="version 1.33.0" src="https://img.shields.io/badge/version-1.33.0-eef0f4?style=flat-square">
+  <img alt="version 1.34.0" src="https://img.shields.io/badge/version-1.34.0-eef0f4?style=flat-square">
   <img alt="Python FastAPI" src="https://img.shields.io/badge/python%20%C2%B7%20fastapi-engine-3776ab?style=flat-square&logo=python&logoColor=white">
   <img alt="macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-native-2f7bf5?style=flat-square">
   <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: released" src="https://img.shields.io/badge/status-released-d69e2e?style=flat-square">
+  <img alt="Status: Live - v1.34.0" src="https://img.shields.io/badge/status-Live%20--%20v1.34.0-2ea043?style=flat-square">
 </p>
 
 <p align="center">
@@ -115,8 +115,8 @@
 ## Under the hood
 
 - **Engine:** FastAPI and a SQLite catalog (`dam.db`) in a library folder you choose; originals are copied, moved or referenced in place, SHA-256 fingerprinted.
-- **Interface:** vanilla TypeScript and Vite with inline `currentColor` icons; the engine can serve the built UI itself. Settings > Appearance has one checkbox, AMOLED Black (off by default), that makes the page, panels, menus and dialogs true black for OLED screens.
-- **Desktop:** a Tauri shell over the engine frozen with PyInstaller; the bundle is built by `./build_app` or by FormCompiler.
+- **Interface:** vanilla TypeScript and Vite with inline `currentColor` icons; the engine can serve the built UI itself. Settings > Appearance has one checkbox, AMOLED Black (off by default), that makes the page, panels, menus and dialogs true black for OLED screens. Interface size, at the top of the same pane, scales the whole window from 50 to 200%, also from View > Zoom In, Zoom Out and Actual Size.
+- **Desktop:** a Tauri shell over the engine frozen with PyInstaller; the bundle is built by `./build_app` or by FormCompiler, and built and released for macOS, Windows and Linux (a dmg, an NSIS and MSI installer, a deb and an AppImage). The Linux AppImage adds itself to the applications menu on first start; Settings > App turns that off.
 - **Local only:** a per-launch key is traded for an HttpOnly session cookie, and automation access for scripts is off until Settings > Privacy turns it on.
 
 ## Download

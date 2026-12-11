@@ -12,6 +12,8 @@ VERSION_SITES = [
     ("frontend/package-lock.json", r'^      "version": "([^"]+)"'),
     ("src-tauri/Cargo.toml", r'^version = "([^"]+)"'),
     ("src-tauri/Cargo.lock", r'name = "formdam-desktop"\nversion = "([^"]+)"'),
+    ("README.md", r'alt="version ([^"]+)"'),
+    ("README.md", r'alt="Status: Live - v([^"]+)"'),
 ]
 
 

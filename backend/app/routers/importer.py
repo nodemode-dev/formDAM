@@ -11,6 +11,7 @@ from .. import jobs
 from ..db import setting_get, setting_set
 from ..security import shell_allowed
 from ..services import classify, followon, idevicesvc, libraryfs, thumbs
+from .trash import PENDING, _ctrl_roundtrip as ctrl_roundtrip
 
 router = APIRouter()
 
@@ -167,6 +168,84 @@ def set_menubar(body: MenubarIn):
 @router.get("/system/menubar")
 def get_menubar():
     return {"enabled": setting_get("menubar_enabled") == "1"}
+
+
+DISPLAY: Dict[str, Any] = {"desktop_entry": {"outcome": "none", "appimage": False, "enabled": False, "path": ""}, "noticed": False,
+                           "shell": False, "scale": 1.0}
+
+
+def _scale(value: float) -> float:
+    return round(min(2.0, max(0.5, value)), 2) if value == value else 1.0
+
+
+class DesktopEntryState(BaseModel):
+    outcome: str
+    appimage: bool
+    enabled: bool
+    path: str
+
+
+class ShellDisplayIn(BaseModel):
+    desktop_entry: Optional[DesktopEntryState] = None
+    nonce: Optional[str] = None
+    scale: Optional[float] = None
+
+
+@router.post("/internal/shell/display")
+def shell_display(body: ShellDisplayIn, request: Request):
+    if not shell_allowed(request):
+        raise HTTPException(403, detail="Only the formDAM desktop shell may call this")
+    DISPLAY["shell"] = True
+    if body.scale is not None:
+        DISPLAY["scale"] = _scale(body.scale)
+    if body.desktop_entry is not None:
+        DISPLAY["desktop_entry"] = body.desktop_entry.model_dump()
+    if body.nonce:
+        entry = PENDING.get(body.nonce)
+        if entry is not None:
+            entry["ok"] = True
+            entry["event"].set()
+    return {"ok": True}
+
+
+@router.get("/system/desktop-entry")
+def get_desktop_entry():
+    state = dict(DISPLAY["desktop_entry"])
+    if state["outcome"] == "added":
+        if DISPLAY["noticed"]:
+            state["outcome"] = "kept"
+        DISPLAY["noticed"] = True
+    return state
+
+
+class DesktopEntryIn(BaseModel):
+    enabled: bool
+
+
+@router.post("/system/desktop-entry")
+def set_desktop_entry(body: DesktopEntryIn):
+    if not DISPLAY["desktop_entry"]["appimage"]:
+        raise HTTPException(409, detail="Only the formDAM AppImage adds itself to the applications menu")
+    ctrl_roundtrip("DESKTOPON" if body.enabled else "DESKTOPOFF", timeout=15.0)
+    return dict(DISPLAY["desktop_entry"])
+
+
+class UiScaleIn(BaseModel):
+    scale: float
+
+
+@router.get("/system/ui-scale")
+def get_ui_scale():
+    return {"scale": DISPLAY["scale"], "shell": DISPLAY["shell"]}
+
+
+@router.post("/system/ui-scale")
+def set_ui_scale(body: UiScaleIn):
+    if not DISPLAY["shell"]:
+        raise HTTPException(409, detail="The interface size is kept by the formDAM desktop app; a browser tab keeps its own")
+    DISPLAY["scale"] = _scale(body.scale)
+    print(f"FORMDAM-CTRL UISCALE {DISPLAY['scale']}", flush=True)
+    return {"scale": DISPLAY["scale"]}
 
 
 @router.get("/idevice/status")

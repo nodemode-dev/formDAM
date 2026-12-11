@@ -10,12 +10,27 @@ function ensureHost(): HTMLElement {
   return host;
 }
 
-export function toast(message: string, tone: "info" | "error" = "info"): void {
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+export function toast(message: string, tone: "info" | "error" = "info", action?: ToastAction, ms = 3400): void {
   const node = h("div", { class: `toast toast-${tone} pop-surface` }, message);
-  ensureHost().append(node);
-  requestAnimationFrame(() => node.classList.add("toast-in"));
-  setTimeout(() => {
+  const close = () => {
     node.classList.remove("toast-in");
     setTimeout(() => node.remove(), 260);
-  }, 3400);
+  };
+  if (action) {
+    const button = h("button", { class: "btn toast-action", type: "button" }, action.label);
+    button.addEventListener("click", () => {
+      action.run();
+      close();
+    });
+    node.classList.add("has-action");
+    node.append(button);
+  }
+  ensureHost().append(node);
+  requestAnimationFrame(() => node.classList.add("toast-in"));
+  setTimeout(close, ms);
 }

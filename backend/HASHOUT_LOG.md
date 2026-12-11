@@ -1,5 +1,19 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### routers/importer.py /system/ui-scale, DISPLAY shell and scale · the interface size, relayed for the shell
+- refers-to: routers/importer.py DISPLAY (shell, scale), _scale, ShellDisplayIn.scale, get_ui_scale, set_ui_scale
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+The shell's first post to `/internal/shell/display` marks the window as the desktop app's and carries the scale it keeps on disk. `GET /system/ui-scale` answers `{scale, shell}`; the window uses `shell` to decide whether the shell zooms it or, in a browser tab, CSS zoom does. `POST /system/ui-scale` clamps to 0.5 to 2 (rounded to hundredths, NaN to 1), keeps it and prints `FORMDAM-CTRL UISCALE <scale>` for the shell, like the window blur; without a shell it is refused (409), since a browser tab keeps its size in its own storage. Nothing is stored in the library: the size belongs to the app on this computer, not to a library.
+
+### routers/importer.py DISPLAY, /internal/shell/display, /system/desktop-entry · the applications menu entry, relayed for the shell
+- refers-to: routers/importer.py DISPLAY, DesktopEntryState, ShellDisplayIn, shell_display, get_desktop_entry, set_desktop_entry; routers/trash.py PENDING, _ctrl_roundtrip (imported)
+- kind: feature
+- logged: v1.34.0 · 2026-12-11
+
+The window has no Tauri IPC, so the engine carries the desktop shell's menu entry state, as it already does for the menu bar icon. The shell posts what it did at start (outcome, appimage, enabled, path) to `/internal/shell/display` with its launch key before the window loads. `GET /system/desktop-entry` returns it; an outcome of `added` is returned once per engine run and `kept` after that, so a reload of the window does not show the notice twice. `POST /system/desktop-entry` with `enabled` is refused (409) unless the shell said it runs as an AppImage, then goes out as `FORMDAM-CTRL DESKTOPON` or `DESKTOPOFF` with a nonce through the keychain's `_ctrl_roundtrip`, and returns the status the shell posted back with that nonce (15 s at most).
+
 ### services/plainscan.py, routers/plaincopies.py · plain copies left by older seals
 - refers-to: plainscan (new) TABLES known_folders and plain_copies, remember_folder, roots, scan, listing, ignore, move, start_once, run_once, DONE_KEY; vaultcrypt.sealed_for; routers/plaincopies.py (new) GET /vault/plain-copies, POST /vault/plain-copies/scan, /{id}/move, /{id}/ignore; main.py start_once after the vault starts; routers/importer.py and routers/library.py browse_disk remember folders; tests/test_plain_copies.py
 - kind: feature

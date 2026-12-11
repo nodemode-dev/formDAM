@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::sync::Mutex;
 
-use tauri::menu::{AboutMetadataBuilder, MenuBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::menu::{AboutMetadataBuilder, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 
 use tauri::image::Image;
@@ -14,7 +14,12 @@ use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::FilePath;
 use tauri_plugin_dialog::DialogExt;
 
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 mod engine_start;
+#[cfg(target_os = "linux")]
+mod system_wayland;
+mod ui_scale;
 #[cfg(windows)]
 mod win_job;
 
@@ -161,6 +166,33 @@ const KC_LEGACY: (&str, &str) = ("ai.nodemode.damp.vault", "damp");
 const POLKIT_ACTION: &str = "ai.nodemode.formdam.unlock";
 #[cfg(target_os = "linux")]
 const POLKIT_POLICY: &str = "/usr/share/polkit-1/actions/ai.nodemode.formdam.policy";
+
+#[cfg(target_os = "linux")]
+const DESKTOP: desktop_entry::Spec = desktop_entry::Spec {
+    id: "ai.nodemode.dam",
+    name: "FormDAM",
+    comment: "A library for every photo, video and asset you keep.",
+    categories: "Graphics;Photography;",
+};
+
+#[cfg(target_os = "linux")]
+fn desktop_entry_status(handle: &tauri::AppHandle) -> serde_json::Value {
+    let state = handle.state::<desktop_entry::DesktopEntry>();
+    serde_json::to_value(desktop_entry::status(handle, &state, &DESKTOP)).unwrap_or_default()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn desktop_entry_status(_handle: &tauri::AppHandle) -> serde_json::Value {
+    serde_json::json!({ "outcome": "none", "appimage": false, "enabled": false, "path": "" })
+}
+
+#[cfg(target_os = "linux")]
+fn desktop_entry_set(handle: &tauri::AppHandle, on: bool) {
+    let _ = desktop_entry::set_enabled(handle, &DESKTOP, on);
+}
+
+#[cfg(not(target_os = "linux"))]
+fn desktop_entry_set(_handle: &tauri::AppHandle, _on: bool) {}
 
 #[cfg(target_os = "macos")]
 fn bio_available() -> bool {
@@ -522,6 +554,16 @@ fn handle_ctrl_line(port: u16, line: &str) {
                 });
             }
         }
+        "UISCALE" => {
+            if let Ok(scale) = nonce.parse::<f64>() {
+                let _ = HANDLE.get().map(|h| {
+                    let h2 = h.clone();
+                    h.run_on_main_thread(move || {
+                        let _ = ui_scale::ui_scale_set(h2, scale);
+                    })
+                });
+            }
+        }
         "TRAYSET" => {
             let enabled = nonce == "1";
             let _ = HANDLE.get().map(|h| {
@@ -538,6 +580,16 @@ fn handle_ctrl_line(port: u16, line: &str) {
                 "/api/internal/bio/result",
                 serde_json::json!({ "nonce": nonce, "ok": ok, "stored": kc_present() }),
             );
+        }
+        "DESKTOPON" | "DESKTOPOFF" => {
+            if let Some(h) = HANDLE.get() {
+                desktop_entry_set(h, kind == "DESKTOPON");
+                engine_post(
+                    port,
+                    "/api/internal/shell/display",
+                    serde_json::json!({ "nonce": nonce, "desktop_entry": desktop_entry_status(h) }),
+                );
+            }
         }
         _ => {}
     }
@@ -654,16 +706,24 @@ fn engine_failed(handle: &tauri::AppHandle, failure: engine_start::Failure, tail
 static HANDLE: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
 
 fn main() {
-    let app = tauri::Builder::default()
+    #[cfg(target_os = "linux")]
+    system_wayland::use_system_wayland();
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Backend(Mutex::new(None)))
-        .manage(Tray(Mutex::new(None)))
+        .manage(Tray(Mutex::new(None)));
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(desktop_entry::DesktopEntry::default());
+    let app = builder
         .setup(|app| {
             let handle = app.handle().clone();
             let _ = HANDLE.set(handle.clone());
+            #[cfg(target_os = "linux")]
+            desktop_entry::sync(&handle, &DESKTOP);
 
             let about = AboutMetadataBuilder::new()
                 .name(Some("FormDAM"))
+                .version(Some(env!("CARGO_PKG_VERSION")))
                 .comments(Some("Local-first digital asset manager for photos & video"))
                 .build();
             let app_menu = SubmenuBuilder::new(app, "FormDAM")
@@ -688,6 +748,16 @@ fn main() {
                 .paste()
                 .select_all()
                 .build()?;
+            let zoom_keys: [Option<&str>; 3] = if cfg!(target_os = "macos") {
+                [Some("CmdOrCtrl+="), Some("CmdOrCtrl+-"), Some("CmdOrCtrl+0")]
+            } else {
+                [None; 3]
+            };
+            let view_menu = SubmenuBuilder::new(app, "View")
+                .item(&MenuItem::with_id(app, "view-zoom-in", "Zoom In", true, zoom_keys[0])?)
+                .item(&MenuItem::with_id(app, "view-zoom-out", "Zoom Out", true, zoom_keys[1])?)
+                .item(&MenuItem::with_id(app, "view-zoom-reset", "Actual Size", true, zoom_keys[2])?)
+                .build()?;
             let window_menu = SubmenuBuilder::new(app, "Window")
                 .minimize()
                 .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
@@ -697,16 +767,21 @@ fn main() {
             #[cfg(target_os = "macos")]
             window_menu.set_as_windows_menu_for_nsapp()?;
             let menu = MenuBuilder::new(app)
-                .items(&[&app_menu, &edit_menu, &window_menu])
+                .items(&[&app_menu, &edit_menu, &view_menu, &window_menu])
                 .build()?;
             app.set_menu(menu)?;
             app.on_menu_event(|handle, event| {
-                if event.id().as_ref() == "open-settings" {
-                    if let Some(win) = handle.get_webview_window("main") {
-                        let _ = win.eval(
-                            "window.dispatchEvent(new CustomEvent('dam-menu',{detail:'settings'}))",
-                        );
-                    }
+                let detail = match event.id().as_ref() {
+                    "open-settings" => "settings",
+                    "view-zoom-in" => "zoom-in",
+                    "view-zoom-out" => "zoom-out",
+                    "view-zoom-reset" => "zoom-reset",
+                    _ => return,
+                };
+                if let Some(win) = handle.get_webview_window("main") {
+                    let _ = win.eval(format!(
+                        "window.dispatchEvent(new CustomEvent('dam-menu',{{detail:'{detail}'}}))"
+                    ));
                 }
             });
 
@@ -733,6 +808,11 @@ fn main() {
             .transparent(true)
             .visible(false)
             .on_page_load(|window, payload| {
+                if matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+                    && payload.url().host_str() == Some("127.0.0.1")
+                {
+                    ui_scale::apply(window.as_ref());
+                }
                 // Reveal at the SPLASH's painted load: instant perceived launch
                 // w/ the splash animation visible while the engine boots; the
                 // splash paints its own opaque background so this stays
@@ -765,6 +845,14 @@ fn main() {
                 let started = spawned.and_then(|rx| read_port(&rx, &mut tail, shell_key()).map(|found| (found, rx)));
                 match started {
                     Ok((found, rx)) => {
+                        engine_post(
+                            found,
+                            "/api/internal/shell/display",
+                            serde_json::json!({
+                                "desktop_entry": desktop_entry_status(&handle2),
+                                "scale": ui_scale::ui_scale_get(handle2.clone()),
+                            }),
+                        );
                         let url: tauri::Url = format!("http://127.0.0.1:{found}/#dam-key={}", shell_key())
                             .parse()
                             .expect("loopback url");

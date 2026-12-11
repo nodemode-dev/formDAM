@@ -11,6 +11,10 @@ import { mountMemoriesPage, mountMemoryPage, registerCurate } from "./ui/compone
 import { mountSharedPage, registerSharing } from "./ui/components/sharing.js";
 import { mountDiskPage, mountLibraryPage, registerLibraryDrops } from "./ui/components/libmanage.js";
 import { initPrefs, prefGet } from "./engine/prefstore.js";
+import { loadDesktopEntry, setDesktopEntry } from "./engine/desktopentry.js";
+import { scaleHost, shellScale } from "./engine/scalehost.js";
+import { bootScale, scaleChord, syncScale, useScaleBridge, zoomIn, zoomOut, zoomReset } from "./ui/ui-scale.js";
+import { toast } from "./ui/toast.js";
 import { openSession, showLockout } from "./engine/session.js";
 import { applyTheme, loadTheme } from "./engine/theme.js";
 import { mountBackground } from "./theme/background.js";
@@ -36,7 +40,12 @@ if (!(await openSession())) {
   showLockout(document.getElementById("app") as HTMLElement);
   await new Promise<never>(() => undefined);
 }
-await initPrefs();
+const [, host] = await Promise.all([initPrefs(), scaleHost()]);
+if (host.shell) {
+  useScaleBridge(shellScale);
+  await syncScale();
+}
+bootScale();
 hydrateStatePrefs();
 {
   const boot = loadTheme();
@@ -108,7 +117,16 @@ registerBackground(backgroundControl);
 if (themePrefs.background) backgroundControl.enable();
 
 window.addEventListener("dam-menu", (event) => {
-  if ((event as CustomEvent).detail === "settings") openSettings();
+  const detail = (event as CustomEvent).detail;
+  if (detail === "settings") openSettings();
+  else if (detail === "zoom-in") void zoomIn();
+  else if (detail === "zoom-out") void zoomOut();
+  else if (detail === "zoom-reset") void zoomReset();
+});
+
+const menuBarZooms = host.shell && /Mac/.test(navigator.platform);
+document.addEventListener("keydown", (event) => {
+  if (!menuBarZooms && scaleChord(event)) event.preventDefault();
 });
 
 window.addEventListener("dragover", (event) => event.preventDefault());
@@ -249,3 +267,12 @@ window.addEventListener("hashchange", syncRoute);
 syncRoute();
 void refreshSummary();
 void loadAlbums();
+void loadDesktopEntry().then((entry) => {
+  if (entry.outcome !== "added") return;
+  toast("formDAM was added to your applications menu. You can remove it now or turn this off at any time in Settings.", "info", {
+    label: "Remove",
+    run: () => {
+      void setDesktopEntry(false).catch((err: Error) => toast(err.message, "error"));
+    },
+  }, 12000);
+});
