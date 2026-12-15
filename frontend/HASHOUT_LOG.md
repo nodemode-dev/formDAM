@@ -1,5 +1,25 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### engine/commands.json, engine/commands.ts, ui/chrome.ts, styles/chrome.css, index.html boot script · one command list, the titlebar and the menu row
+- refers-to: commands.json (new, also read by ../src-tauri/src/titlebar.rs); commands.ts (new) platform, shellInfo, formFactor, menusFor, register, run, enabled, checked, shortcutText, matches, bindKeys, forAssistant; chrome.ts (new) mountChrome, windowAction; chrome.css (new); contextmenu.ts hint, disabled, extraClass, contextMenuOpen; icons-extra.ts winMin, winMax, winRestore, winClose, agents, assistant; tokens.css --z-titlebar; main.ts the register calls; find.ts registerFind removed; organize.ts the Ctrl+Shift+K listener removed
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contract C4. Every menu item is one entry in commands.json (id, label, accelerator in Tauri's syntax, `only` platforms: mac, linux, windows, android, browser) and one handler registered in main.ts; the in-window menus, the keyboard, the Assistant's tool and the macOS menu bar read the same list. On macOS the menu bar owns the accelerators and sends `dam-menu` with the id, so the page's key handler stays off there and nothing runs twice; elsewhere `bindKeys` matches Ctrl with the same keys (= also takes +, - also takes _, as scaleChord did). Advanced Find and Keywords move from their own listeners into the list. Edit's items act on the last focused text field through execCommand; Paste reads the clipboard and says so when the window may not. The boot script in index.html decides `data-chrome` before anything paints: `own` when the shell built the window undecorated (Linux, Windows), `row` for the desktop's titlebar on Linux, a browser tab off macOS and Android, `none` on macOS. chrome.css reserves `--chrome-h` from that attribute and moves the fixed layers (side panel, viewer, modals, editor, slideshow, compare) below it, so the library never shifts when the bar is filled in. The bar's dropdowns are the existing context menu with a shortcut hint, raised to `--z-menu` so they sit above an open viewer or modal; `--z-titlebar` (240) joins the one z-index scale between modal and menu. Drag and double-click act only on the bar's empty space, the icon and the title.
+
+### ui/components/providers.ts, assistant.ts, agents.ts, styles/panels.css, settings.ts · Settings > Providers, the Assistant and the Agents panel
+- refers-to: providers.ts (new) providersPane, loadProviders; assistant.ts (new) openAssistant, tools; agents.ts (new) openAgents, row; panels.css (new); settings.ts openSettings(tab), the Providers pane, the Linux titlebar row
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contracts C2 and C3. The Providers pane edits one provider at a time (the select lists the presets and your own), saves the whole list in one PUT, and sends a key on its own route so it never sits in the list; List Models saves first, then fills a datalist. The Assistant switch saves at once and is off by default. The Assistant offers the model one tool, `run_command`, whose enum is the commands the window can run now (window controls, Edit and the Assistant itself left out), runs each call through `commands.run`, reports what it ran in the log and posts the results back, at most eight rounds. The Agents panel keeps one row per entry keyed by id and changes only its note and buttons on Check Again, moving a row between Found and Not found when that changes. On Android it lists Providers, Ollama by address and Termux's agents, or Termux's two steps, with Allow asking for the Run commands permission.
+
+### engine/android.ts, ui/android-window.ts, styles/android.css · the window on Android
+- refers-to: android.ts (new) onAndroid, bridge, ask, termux, startAndroid; android-window.ts (new) mountAndroid, importShared, androidPane; android.css (new)
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contract C5. The bridge is `FormdamAndroid` (termuxProbe, termuxAllow, termuxStart), answered through `__formdamAndroidDone`; shared files arrive through `__formdamOpen` and are imported with `move`, so the app's inbox copy does not stay. `data-form` follows `form-platform`. Tablets and phones get 40 px buttons and menu rows; on a phone `--sidebar-w` is 0 and the side panel is hidden, since the menu row's Library menu reaches the same places, and the top bar scrolls sideways instead of overlapping. Settings > App lists, on Android only, the features whose package has no Android build.
 ### ui/components/settings.ts libraryInfo, keychainWrap; ui/components/sidebar.ts foot version · failed reads say so instead of waiting forever
 - refers-to: ui/components/settings.ts (the `/health` read, the keychain status read); ui/components/sidebar.ts mountSidebar (the foot's `/health` read)
 - kind: fix

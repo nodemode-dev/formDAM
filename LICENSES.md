@@ -78,6 +78,21 @@ Tauri links these crates unedited (no `[patch]` and no vendored copy):
 
 The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This ledger, LICENSE and THIRD-PARTY-NOTICES.txt ship inside every installer (`bundle.resources`); THIRD-PARTY-NOTICES.txt is also frozen into the engine, which shows it under Settings > App > About formDAM, Licences and notices.
 
+## Shipped inside the Android app
+
+The APK carries the engine's Python, the window and the shell; `setup/notices_android.py` writes its own THIRD-PARTY-NOTICES.txt from what it carries (kept texts in `setup/licence_texts/android/`), and LICENSE, NOTICE.md and this ledger go in beside it.
+
+| Component | License | Notes |
+| --- | --- | --- |
+| Chaquopy 17.2.0 | MIT | embeds the Python 3.13 runtime and runs the engine inside the app |
+| Python runtime (Chaquopy's Android build) with OpenSSL 3, SQLite, bzip2 and xz | PSF-2.0; Apache-2.0; public domain; bzip2-1.0.6; 0BSD and public domain | linked by the runtime, as on the desktop |
+| AndroidX AppCompat, Activity, Core and WebKit | Apache-2.0 | the shell's window and its start-of-document scripts |
+| Kotlin standard library 2.2.21 | Apache-2.0 | the shell is written in Kotlin |
+| Pillow 11.0.0, numpy 1.26.2, cryptography 42.0.8 with cffi 1.17.1, Brotli 1.1.0, pycryptodomex 3.21.0 | as on the desktop (MIT-CMU, BSD-3-Clause, Apache-2.0 OR BSD-3-Clause, MIT-0, MIT, BSD-2-Clause and public domain) | Chaquopy's Android builds of the engine's packages; pydantic-core 2.50.5 (MIT) is built from its source by `setup/android_wheels.py`; the pure Python packages are the desktop's |
+| FFmpeg and ffprobe 7.1.5 for aarch64-linux-android | LGPL-2.1-or-later (`--disable-gpl --disable-nonfree`; libopus and libvpx BSD-3-Clause) | from the formai-binaries release the engine's record names, checked against its SHA-256, carried as `lib/arm64-v8a/libffmpeg.so`, `libffprobe.so` and the FFmpeg libraries under their own names; separate programs the engine starts as their own processes, never linked into the app and replaceable. The release carries the source; the LGPL text is in the APK's notices |
+
+Not carried on Android, because they have no Android build for Python 3.13: opencv-python-headless, onnxruntime and the ONNX models, rawpy, pi-heif, pypdfium2, resvg_py, rapidocr-onnxruntime and keyring (the Android Keystore wraps the data key instead).
+
 ## Build-time only (never distributed)
 
 | Component | License | Notes |

@@ -119,6 +119,35 @@
 - **Desktop:** a Tauri shell over the engine frozen with PyInstaller; the bundle is built by `./build_app` or by FormCompiler, and built and released for macOS, Windows and Linux (a dmg, an NSIS and MSI installer, a deb and an AppImage). The Linux AppImage adds itself to the applications menu on first start; Settings > App turns that off.
 - **Local only:** a per-launch key is traded for an HttpOnly session cookie, and automation access for scripts is off until Settings > Privacy turns it on.
 
+## Menus and titlebar
+
+One command list (`frontend/src/engine/commands.json`) feeds the menus, their shortcuts, the Assistant and the macOS menu bar: File, Edit, Library, View, Window and Help.
+
+- **Linux and Windows:** formDAM draws its own titlebar with the menus inside it, the title in the middle and minimise, maximise or restore and close at the right. Drag it by its empty space, double-click to maximise, and resize from any edge.
+- **Linux:** View > Use the Desktop's Titlebar (also in Settings > App) keeps your desktop's titlebar and puts the menus in a row of their own under it, from the next start.
+- **macOS:** every menu is in the system menu bar at the top of the screen; no menu is drawn inside the window.
+
+## Providers and the Assistant
+
+Settings > Providers holds the language model providers: OpenCode (`https://opencode.ai/inference/openai/v1`), OpenCode Go, Anthropic, OpenAI, xAI, Google, OpenRouter, Ollama and LM Studio, plus any OpenAI-compatible provider of your own with its address, key and model (List Models fills the model list when the provider answers). Keys stay in the system keychain, or where there is none in an encrypted file only you can read, and go only to that provider's address.
+
+Window > Assistant is off until you turn it on there. It sends your question to the chosen provider and can run formDAM's own menu commands for you, such as opening Albums or Advanced Find; it sees no photos or file names unless you type them.
+
+## Agents
+
+Window > Agents lists the agent programs this computer has: Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama. Start opens one in a terminal on the library folder (Cursor and Antigravity open as editors); programs that are not installed are listed under Not found with their install command. Ollama also counts when a server answers at the Ollama provider's address. To let an agent read or change the library, turn on Automation Access in Settings > Privacy and give it the token (`.claude/skills/formdam-automation` explains the routes).
+
+## Android
+
+formDAM for Android runs on Android 14 or newer (64-bit Arm): tablets, Samsung DeX, Chromebooks and phones. It is the same window and the same engine, run inside the app, with the library in the app's own storage.
+
+- Share photos, videos or audio to formDAM from any app, or open them with it; they are added to the library. Download saves through Android's own save sheet.
+- The whole menu row shows on every screen, touch-sized on tablets and phones; on a phone the side panel gives way to it.
+- Window > Agents offers the Assistant's provider, Ollama by its address, and Claude Code, Codex, OpenCode and Grok Build when they are installed in Termux (it shows Termux's two setup steps otherwise).
+- Video thumbnails and probing use FFmpeg carried in the app. Face and pet recognition, Clean Up, visual search and Look Up, camera RAW, HEIC, PDF page pictures, SVG and text found in photos need packages that have no Android build; each says "Not available on Android", and Settings > App lists them.
+
+Build it with `setup/build_android` (details in [`android/README.md`](android/README.md)); FormCompiler builds the released APK.
+
 ## Download
 
 | Platform | Download | Release |
@@ -158,7 +187,9 @@ setup/formDAM_oc_install   # backend venv, pip deps, models (about 1.2 GB downlo
 | `backend/` | FastAPI engine and SQLite catalog; `app/dedup` is the vendored deduplakit core |
 | `frontend/` | Vanilla TypeScript and Vite interface |
 | `src-tauri/` | Tauri desktop shell |
-| `setup/` | Install, boot and build scripts for macOS, Linux and Windows |
+| `android/` | Android app (Kotlin shell, Chaquopy engine), built by `setup/build_android` |
+| `setup/` | Install, boot and build scripts for macOS, Linux, Windows and Android |
+| `.claude/skills/` | `formdam-skillset` for changing the code, `formdam-automation` for driving a running formDAM |
 
 ---
 

@@ -1,6 +1,13 @@
 # src-tauri HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
 
+### src/titlebar.rs, src/main.rs (menu, window builder, handle_ctrl_line) · own titlebar on Linux and Windows, macOS menus from the command list
+- refers-to: src/titlebar.rs (new) desktop, set_desktop, own, init_script, menu, submenu, native, shown, act; src/main.rs main (macOS set_menu, on_menu_event, decorations, initialization_script), handle_ctrl_line (WINMIN, WINMAX, WINCLOSE, WINDRAG, TITLEBAR, QUIT)
+- kind: feat
+- logged: v1.35.0 · 2026-12-15
+
+Contract C4. The native menu was set on every platform, so Linux and Windows showed it inside the window. Now only macOS gets an app menu, built at start from `../frontend/src/engine/commands.json` (included at compile time) with the system's own About, Services, Hide, Hide Others, Show All, Quit, Undo to Select All, Minimize, Zoom and Close Window wherever the list says `native`; its Window menu is the app's windows menu. Every other item sends `dam-menu` with its command id; tray ids and anything that is not a plain lowercase id are ignored. On Linux and Windows the window is built with `decorations(false)`, except on Linux when `titlebar.json` in the app's config folder says `{"desktop": true}`; that is read before the window exists, so the setting never flips the frame after the page loads, and a change takes effect at the next start. An initialization script tells the page `__FORMDAM_SHELL__ = {os, chrome}` before any of its scripts, for the splash and the engine's page alike. The page reaches the window through the engine's control lines; `start_dragging`, `minimize`, `maximize` or `unmaximize` and `close` run on the main thread, and `QUIT` ends the engine and the app even when the menu bar icon would keep it. Resizing from the edges of an undecorated window is tao's own on Linux (its motion handler on the GTK window) and Windows (its hit test), so the page adds no resize grips; `start_resize_dragging` takes a `tauri_runtime::ResizeDirection`, which tauri 2.11 does not re-export, and adding tauri-runtime as a direct dependency only for that was not worth a lock change. The menu builders compile on every platform and are allowed to go unused off macOS, so `cargo check` on Linux checks them.
+
 ### tauri.conf.json bundle.icon order, ../backend/tests/test_build_tree_clean.py GENERATED · icon.png stays the window icon, and the build-tree test names a size that is still generated
 - refers-to: tauri.conf.json bundle.icon; ../backend/tests/test_build_tree_clean.py GENERATED
 - kind: fix
