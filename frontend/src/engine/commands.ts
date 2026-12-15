@@ -146,7 +146,10 @@ export function bindKeys(): void {
         if (!item.id || !item.accel || item.native) continue;
         if (!shown(item.only, platform()) || !shown(menu.only, platform())) continue;
         if (!matches(event, item.accel)) continue;
-        if (run(item.id)) event.preventDefault();
+        if (run(item.id)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         return;
       }
     }
