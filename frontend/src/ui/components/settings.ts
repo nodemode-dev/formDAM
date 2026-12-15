@@ -15,6 +15,7 @@ import { privacyPane } from "./privacy.js";
 import { thirdPartyNotices } from "./notices.js";
 import { plainCopiesPanel } from "./plaincopies.js";
 import { providersPane } from "./providers.js";
+import { androidPane } from "../android-window.js";
 
 export type BackgroundControl = { enable: () => void; disable: () => void; update: (bg: { radius: number; glow: number; bloom: number }) => void };
 
@@ -518,6 +519,7 @@ export function openSettings(tab?: string): void {
       h("p", { class: "settings-hint" }, "The menu bar icon offers Import Photos & Videos..., Import Folder... & Open formDAM. While it is enabled, closing the window hides formDAM instead of quitting; quit from the menu bar."),
       ...menuEntry,
       ...titlebarRow,
+      ...androidPane(),
       h("label", { class: "field-check" }, hudCheck, "Show preload diagnostics (small live readout, bottom-right: pending tiles, queue, requests in flight, loaded runway ahead & behind in px, average load time)"),
       h("p", { class: "settings-hint" }, "If scrolling ever shows tiles loading in, screenshot that readout mid-scroll: it names the failing stage exactly. ahead & behind sitting at the full 13-row figure means the runway is genuinely loaded."),
       h("p", { class: "settings-section" }, "About formDAM"),

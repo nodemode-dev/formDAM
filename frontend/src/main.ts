@@ -2,6 +2,7 @@ import { hydrateStatePrefs, loadAlbums, navigate, on, refreshSummary, specKey, s
 import { api } from "./engine/api.js";
 import { bindKeys, platform, register as registerCommand, shellInfo } from "./engine/commands.js";
 import { mountChrome, windowAction } from "./ui/chrome.js";
+import { mountAndroid } from "./ui/android-window.js";
 import { openAgents } from "./ui/components/agents.js";
 import { openAssistant } from "./ui/components/assistant.js";
 import { openKeywordManager, registerOrganize } from "./ui/components/organize.js";
@@ -187,6 +188,7 @@ registerCommand("providers", { run: () => openSettings("providers") });
 registerCommand("notices", { run: () => openSettings("app") });
 bindKeys();
 mountChrome();
+mountAndroid();
 
 window.addEventListener("dragover", (event) => event.preventDefault());
 window.addEventListener("drop", (event) => event.preventDefault());

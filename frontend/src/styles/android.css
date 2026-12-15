@@ -1,0 +1,11 @@
+html[data-form="tablet"] .btn, html[data-form="phone"] .btn { min-height: 40px; }
+html[data-form="tablet"] .icon-btn, html[data-form="phone"] .icon-btn { min-width: 40px; min-height: 40px; }
+html[data-form="tablet"] .ctx-item, html[data-form="phone"] .ctx-item { padding: 11px 12px; font-size: 14px; }
+html[data-form="tablet"] .side-row { min-height: 40px; }
+html[data-form="phone"] { --sidebar-w: 0px; }
+html[data-form="phone"] .sidebar { display: none; }
+html[data-form="phone"] .modal { max-width: calc(100vw - 16px); }
+html[data-form="phone"] .settings-shell { flex-direction: column; }
+html[data-form="phone"] .settings-nav { flex-direction: row; overflow-x: auto; }
+html[data-form="phone"] .content > .topbar { overflow-x: auto; scrollbar-width: none; }
+html[data-form="phone"] .content > .topbar > * { flex-shrink: 0; }
