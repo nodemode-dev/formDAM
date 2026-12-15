@@ -634,12 +634,6 @@ export function registerOrganize(): void {
         .then(() => { toast(`Tagged ${countFmt(state.selection.size)} with ${hit.name}`); void loadKeywords(); });
     }
   });
-  window.addEventListener("keydown", (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      openKeywordManager();
-    }
-  });
 }
 
 export { specKey };

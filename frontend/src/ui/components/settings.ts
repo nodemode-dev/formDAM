@@ -1,4 +1,5 @@
 import { api } from "../../engine/api.js";
+import { checked as checkedCommand, run as runCommand, shellInfo } from "../../engine/commands.js";
 import { prefGet, prefSet } from "../../engine/prefstore.js";
 import { desktopEntry, setDesktopEntry } from "../../engine/desktopentry.js";
 import { readScale, setScale, UI_SCALE_EVENT, UI_SCALE_MAX, UI_SCALE_MIN, UI_SCALE_PRESETS } from "../ui-scale.js";
@@ -13,6 +14,7 @@ import { toast } from "../toast.js";
 import { privacyPane } from "./privacy.js";
 import { thirdPartyNotices } from "./notices.js";
 import { plainCopiesPanel } from "./plaincopies.js";
+import { providersPane } from "./providers.js";
 
 export type BackgroundControl = { enable: () => void; disable: () => void; update: (bg: { radius: number; glow: number; bloom: number }) => void };
 
@@ -31,7 +33,7 @@ const SLIDERS: Array<{ key: keyof ThemePrefs["glass"]; label: string; min: numbe
   { key: "opacity", label: "Opacity", min: 0.02, max: 0.35, step: 0.01 },
 ];
 
-export function openSettings(): void {
+export function openSettings(tab?: string): void {
   const prefs = loadTheme();
   const modal = openModal("Settings", 780, () => document.removeEventListener(UI_SCALE_EVENT, onScale));
 
@@ -459,6 +461,17 @@ export function openSettings(): void {
     );
   }
 
+  const titlebarRow: HTMLElement[] = [];
+  if (shellInfo()?.os === "linux") {
+    const titlebarCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
+    titlebarCheck.checked = checkedCommand("desktop-titlebar");
+    titlebarCheck.addEventListener("change", () => runCommand("desktop-titlebar"));
+    titlebarRow.push(
+      h("label", { class: "field-check" }, titlebarCheck, "Use the Desktop's Titlebar"),
+      h("p", { class: "settings-hint" }, "On, formDAM keeps your desktop's own titlebar and shows its menus in a row under it; off, formDAM draws its titlebar with the menus inside it. The change applies the next time formDAM opens. View > Use the Desktop's Titlebar does the same."),
+    );
+  }
+
   const PANES: Array<{ key: string; label: string; icon: IconName; nodes: HTMLElement[] }> = [
     { key: "appearance", label: "Appearance", icon: "glass", nodes: [
       h("p", { class: "settings-section" }, "Interface size"),
@@ -504,6 +517,7 @@ export function openSettings(): void {
       h("label", { class: "field-check" }, menubarCheck, "Show the menu bar icon (import photos, videos & folders even while the window is closed)"),
       h("p", { class: "settings-hint" }, "The menu bar icon offers Import Photos & Videos..., Import Folder... & Open formDAM. While it is enabled, closing the window hides formDAM instead of quitting; quit from the menu bar."),
       ...menuEntry,
+      ...titlebarRow,
       h("label", { class: "field-check" }, hudCheck, "Show preload diagnostics (small live readout, bottom-right: pending tiles, queue, requests in flight, loaded runway ahead & behind in px, average load time)"),
       h("p", { class: "settings-hint" }, "If scrolling ever shows tiles loading in, screenshot that readout mid-scroll: it names the failing stage exactly. ahead & behind sitting at the full 13-row figure means the runway is genuinely loaded."),
       h("p", { class: "settings-section" }, "About formDAM"),
@@ -518,6 +532,7 @@ export function openSettings(): void {
     { key: "library", label: "Library", icon: "library", nodes: [libraryInfo] },
     { key: "vault", label: "Vault & Keychain", icon: "lock", nodes: [keychainWrap, plainCopiesPanel()] },
     { key: "privacy", label: "Privacy", icon: "eyeOff", nodes: [privacyPane()] },
+    { key: "providers", label: "Providers", icon: "assistant", nodes: [providersPane()] },
   ];
 
   const paneEls = new Map<string, HTMLElement>();
@@ -539,6 +554,6 @@ export function openSettings(): void {
     nav.append(btn);
   }
   modal.body.append(h("div", { class: "settings-shell" }, nav, paneHost));
-  const savedTab = prefGet<string | null>("settingsTab", null);
+  const savedTab = tab ?? prefGet<string | null>("settingsTab", null);
   activate(paneEls.has(savedTab ?? "") ? (savedTab as string) : "appearance");
 }

@@ -6,6 +6,8 @@ export interface CtxItem {
   icon?: IconName;
   danger?: boolean;
   selected?: boolean;
+  hint?: string;
+  disabled?: boolean;
   action: () => void;
 }
 
@@ -17,17 +19,21 @@ const MORE_SVG = '<svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="n
 
 let current: HTMLElement | null = null;
 
+export function contextMenuOpen(): boolean {
+  return current !== null;
+}
+
 export function closeContextMenu(): void {
   current?.remove();
   current = null;
 }
 
-export function openContextMenu(x: number, y: number, entries: CtxEntry[]): void {
+export function openContextMenu(x: number, y: number, entries: CtxEntry[], extraClass = ""): void {
   closeContextMenu();
   const list = h("div", { class: "ctx-menu-list" });
   const more = h("div", { class: "ctx-menu-more", "aria-hidden": "true" });
   more.innerHTML = MORE_SVG;
-  const menu = h("div", { class: "ctx-menu pop-surface" }, list, more);
+  const menu = h("div", { class: `ctx-menu pop-surface${extraClass ? ` ${extraClass}` : ""}` }, list, more);
   const showMore = (instant = false): void => {
     const rest = list.scrollHeight - list.clientHeight - list.scrollTop > 1;
     if (instant) menu.classList.add("no-fade");
@@ -43,9 +49,10 @@ export function openContextMenu(x: number, y: number, entries: CtxEntry[]): void
       list.append(h("div", { class: "ctx-sep" }));
       continue;
     }
-    const item = h("button", { class: `ctx-item${entry.danger ? " danger" : ""}${entry.selected ? " selected" : ""}`, type: "button" },
+    const item = h("button", { class: `ctx-item${entry.danger ? " danger" : ""}${entry.selected ? " selected" : ""}`, type: "button", disabled: !!entry.disabled },
       entry.icon ? iconEl(entry.icon) : h("span", { style: "width:15px" }),
       entry.label);
+    if (entry.hint) item.append(h("span", { class: "ctx-hint" }, entry.hint));
     item.addEventListener("click", () => {
       closeContextMenu();
       entry.action();

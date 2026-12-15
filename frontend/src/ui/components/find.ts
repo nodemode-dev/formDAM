@@ -42,16 +42,3 @@ export function advancedFindFlow(initial: QueryRule[] = [{ field: "flag", value:
     recount();
   });
 }
-
-let bound = false;
-
-export function registerFind(): void {
-  if (bound) return;
-  bound = true;
-  window.addEventListener("keydown", (event) => {
-    if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "f") return;
-    if (document.querySelector(".modal-backdrop")) return;
-    event.preventDefault();
-    advancedFindFlow();
-  });
-}

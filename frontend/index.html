@@ -6,6 +6,7 @@
     <title>FormDAM</title>
     <link rel="icon" type="image/png" href="/formDAM-icon.png" />
     <script>try{if(localStorage.getItem("dam-oled")==="1")document.documentElement.setAttribute("data-oled","")}catch(e){}</script>
+    <script>try{var d=document.documentElement,s=window.__FORMDAM_SHELL__,f=window.__FORM_PLATFORM__,c="row";if(f&&f.os==="android"){d.setAttribute("data-form",f.form);}else if(s){c=s.chrome;}else if(/Mac|iPhone|iPad/.test(navigator.platform)){c="none";}d.setAttribute("data-chrome",c);}catch(e){}</script>
     <link rel="stylesheet" href="/src/theme/tokens.css" />
     <link rel="stylesheet" href="/src/theme/glass.css" />
     <link rel="stylesheet" href="/src/styles/app.css" />
@@ -13,6 +14,8 @@
     <link rel="stylesheet" href="/src/styles/audio.css" />
     <link rel="stylesheet" href="/src/styles/assets.css" />
     <link rel="stylesheet" href="/src/theme/amoled.css" />
+    <link rel="stylesheet" href="/src/styles/chrome.css" />
+    <link rel="stylesheet" href="/src/styles/panels.css" />
   </head>
   <body>
     <div id="app"></div>
