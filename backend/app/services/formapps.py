@@ -13,6 +13,12 @@ logger = logging.getLogger(__name__)
 
 SNAPSHOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "form_apps.json")
 PORTAL = "formportal"
+
+
+class NotOnAndroid(OSError):
+    pass
+
+
 CHANNELS = ("stable", "beta", "dev")
 
 
@@ -113,6 +119,8 @@ def portal_binary() -> Optional[str]:
 
 
 def open_plan(path: str, app: Dict[str, Any]) -> Tuple[str, List[str]]:
+    if os.environ.get("FORMDAM_PLATFORM") == "android":
+        raise NotOnAndroid(f"Not available on Android: formDAM cannot open a project in {app.get('name') or 'another app'} there")
     portal = portal_binary()
     if portal:
         return "formportal", [portal, "open-file", path]

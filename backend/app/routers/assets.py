@@ -35,6 +35,8 @@ def open_in_app(media_id: int, request: Request):
     path = _path(media_id, request)
     try:
         via = formapps.open_in_app(path, app)
+    except formapps.NotOnAndroid as exc:
+        raise HTTPException(501, detail=str(exc)) from exc
     except OSError as exc:
         raise HTTPException(502, detail=f"{app['name']} could not be started") from exc
     return {"ok": True, "app": app["name"], "via": via}

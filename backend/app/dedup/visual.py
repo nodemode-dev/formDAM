@@ -6,6 +6,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
+from ..config import env
+
 
 DHASH_BITS = 128
 PHASH_BITS = 64
@@ -154,6 +156,9 @@ BREW_BINS = ("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin")
 
 
 def _find_tool(name: str) -> str:
+    given = env(name.upper(), "")
+    if given:
+        return given if os.path.isfile(given) and os.access(given, os.X_OK) else ""
     found = shutil.which(name)
     if found:
         return found

@@ -148,7 +148,7 @@ def set_window(body: WindowIn):
     out = {}
     if body.action is not None:
         if not DISPLAY["shell"]:
-            raise HTTPException(409, detail="Only the formDAM desktop app has a window to change; a browser tab has its own")
+            raise HTTPException(409, detail="Only the formDAM desktop app can change its window this way")
         print(f"FORMDAM-CTRL {WINDOW_ACTIONS[body.action]} 1", flush=True)
         out["action"] = body.action
     if body.desktop_titlebar is not None:
