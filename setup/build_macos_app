@@ -80,7 +80,7 @@ fi
 pyinstaller --clean --noconfirm --onedir --name formdam-backend \
   --collect-all uvicorn --collect-all PIL --collect-all pi_heif --exclude-module pillow_heif \
   --collect-all cv2 --collect-all numpy --collect-all rawpy --collect-all exifread \
-  --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all cryptography \
+  --collect-all rapidocr_onnxruntime --collect-all onnxruntime --collect-all cryptography --collect-all keyring \
   --collect-all ImageCaptureCore --collect-all Quartz \
   --hidden-import objc --hidden-import Foundation --hidden-import AppKit --hidden-import PyObjCTools.AppHelper \
   --hidden-import app.macshare --hidden-import app.familyserver --collect-all pyzipper --collect-all Cryptodome \

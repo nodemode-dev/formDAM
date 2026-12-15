@@ -21,6 +21,10 @@ ffmpeg_fetch.start()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from .config import is_android
+    from .services import keys
+    if not is_android():
+        keys.start()
     init_db()
     from . import security
     if security.LAUNCH_GENERATED:

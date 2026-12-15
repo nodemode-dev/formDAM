@@ -29,6 +29,10 @@ def env(name: str, default: str) -> str:
     return default
 
 
+def is_android() -> bool:
+    return env("PLATFORM", "") == "android"
+
+
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 

@@ -12,6 +12,7 @@ rapidocr-onnxruntime==1.2.3
 pyobjc-framework-ImageCaptureCore
 pyobjc-framework-Quartz
 cryptography==50.0.1
+keyring==25.7.0
 pyzipper==0.4.0
 resvg_py==0.5.0
 fonttools==4.69.1
