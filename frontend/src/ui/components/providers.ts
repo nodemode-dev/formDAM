@@ -73,11 +73,16 @@ export function providersPane(): HTMLElement {
 
   function options(): void {
     if (!data) return;
-    pick.replaceChildren(...data.providers.list.map((p) => {
-      const opt = h("option", { value: p.id }, p.kind === "custom" ? `${p.name || "Unnamed"} (your own)` : p.name) as HTMLOptionElement;
-      opt.selected = p.id === editing;
-      return opt;
-    }));
+    const have = new Map([...pick.options].map((opt) => [opt.value, opt]));
+    data.providers.list.forEach((p, index) => {
+      const text = p.kind === "custom" ? `${p.name || "Unnamed"} (your own)` : p.name;
+      const opt = have.get(p.id) ?? (h("option", { value: p.id }) as HTMLOptionElement);
+      have.delete(p.id);
+      if (opt.textContent !== text) opt.textContent = text;
+      if (pick.options[index] !== opt) pick.insertBefore(opt, pick.options[index] ?? null);
+    });
+    for (const gone of have.values()) gone.remove();
+    pick.value = editing;
   }
 
   function take(next: ProvidersState): void {
