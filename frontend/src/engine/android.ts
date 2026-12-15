@@ -4,7 +4,6 @@ export interface AndroidBridge {
   termuxProbe(token: string): void;
   termuxAllow(token: string): void;
   termuxStart(token: string, id: string): void;
-  save(token: string, url: string, name: string, mime: string): void;
 }
 
 export interface TermuxState {

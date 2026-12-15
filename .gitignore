@@ -34,3 +34,4 @@ backend/dist/
 backend/build/
 backend/*.spec
 build_app.log
+release-dist/
