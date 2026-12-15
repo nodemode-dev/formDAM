@@ -1,0 +1,70 @@
+{
+  "menus": [
+    {"id": "app", "label": "formDAM", "only": ["mac"], "items": [
+      {"native": "about"},
+      {"native": "separator"},
+      {"id": "settings", "label": "Settings...", "accel": "CmdOrCtrl+,"},
+      {"native": "separator"},
+      {"native": "services"},
+      {"native": "separator"},
+      {"native": "hide"},
+      {"native": "hide_others"},
+      {"native": "show_all"},
+      {"native": "separator"},
+      {"native": "quit"}
+    ]},
+    {"id": "file", "label": "File", "items": [
+      {"id": "import", "label": "Import...", "accel": "CmdOrCtrl+Shift+I"},
+      {"id": "libraries", "label": "Open Library..."},
+      {"id": "disk", "label": "Browse Disk"},
+      {"native": "separator", "only": ["linux", "windows", "android", "browser"]},
+      {"id": "settings", "label": "Settings...", "accel": "CmdOrCtrl+,", "only": ["linux", "windows", "android", "browser"]},
+      {"native": "separator", "only": ["linux", "windows"]},
+      {"id": "quit", "label": "Quit formDAM", "accel": "CmdOrCtrl+Q", "only": ["linux", "windows"]}
+    ]},
+    {"id": "edit", "label": "Edit", "items": [
+      {"id": "undo", "label": "Undo", "accel": "CmdOrCtrl+Z", "native": "undo"},
+      {"id": "redo", "label": "Redo", "accel": "CmdOrCtrl+Shift+Z", "native": "redo"},
+      {"native": "separator"},
+      {"id": "cut", "label": "Cut", "accel": "CmdOrCtrl+X", "native": "cut"},
+      {"id": "copy", "label": "Copy", "accel": "CmdOrCtrl+C", "native": "copy"},
+      {"id": "paste", "label": "Paste", "accel": "CmdOrCtrl+V", "native": "paste"},
+      {"id": "select-all", "label": "Select All", "accel": "CmdOrCtrl+A", "native": "select_all"}
+    ]},
+    {"id": "library", "label": "Library", "items": [
+      {"id": "go-library", "label": "All Photos"},
+      {"id": "go-collections", "label": "Collections"},
+      {"id": "go-albums", "label": "Albums"},
+      {"id": "go-people", "label": "People"},
+      {"id": "go-places", "label": "Places"},
+      {"native": "separator"},
+      {"id": "find", "label": "Advanced Find...", "accel": "CmdOrCtrl+F"},
+      {"id": "keywords", "label": "Keywords...", "accel": "CmdOrCtrl+Shift+K"},
+      {"id": "go-dedup", "label": "Duplicates"},
+      {"native": "separator"},
+      {"id": "go-hidden", "label": "Hidden"},
+      {"id": "go-trash", "label": "Recently Deleted"}
+    ]},
+    {"id": "view", "label": "View", "items": [
+      {"id": "zoom-in", "label": "Zoom In", "accel": "CmdOrCtrl+="},
+      {"id": "zoom-out", "label": "Zoom Out", "accel": "CmdOrCtrl+-"},
+      {"id": "zoom-reset", "label": "Actual Size", "accel": "CmdOrCtrl+0"},
+      {"native": "separator", "only": ["linux"]},
+      {"id": "desktop-titlebar", "label": "Use the Desktop's Titlebar", "check": true, "only": ["linux"]}
+    ]},
+    {"id": "window", "label": "Window", "items": [
+      {"id": "minimize", "label": "Minimize", "accel": "CmdOrCtrl+M", "native": "minimize", "only": ["mac", "linux", "windows"]},
+      {"id": "maximize", "label": "Zoom", "native": "maximize", "only": ["mac", "linux", "windows"]},
+      {"native": "separator", "only": ["mac", "linux", "windows"]},
+      {"id": "agents", "label": "Agents...", "accel": "CmdOrCtrl+Shift+A"},
+      {"id": "assistant", "label": "Assistant", "accel": "CmdOrCtrl+Shift+J"},
+      {"native": "separator", "only": ["mac", "linux", "windows"]},
+      {"id": "close", "label": "Close Window", "accel": "CmdOrCtrl+W", "native": "close_window", "only": ["mac", "linux", "windows"]}
+    ]},
+    {"id": "help", "label": "Help", "items": [
+      {"id": "about", "label": "About formDAM", "only": ["linux", "windows", "android", "browser"]},
+      {"id": "providers", "label": "Providers..."},
+      {"id": "notices", "label": "Licences and Notices"}
+    ]}
+  ]
+}
