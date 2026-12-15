@@ -7,25 +7,37 @@ import sys
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import formportal_paths
 
 logger = logging.getLogger(__name__)
 
 SNAPSHOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "form_apps.json")
-PORTAL_ENV = "FORMPORTAL_ROOT"
+PORTAL = "formportal"
+CHANNELS = ("stable", "beta", "dev")
 
 
 def _portal_root() -> Optional[str]:
-    root = os.environ.get(PORTAL_ENV)
-    if root:
-        return root
-    home = os.path.expanduser("~")
-    if sys.platform == "darwin":
-        return os.path.join(home, "Library", "Application Support", "dev.formai.portal")
-    if os.name == "nt":
-        base = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
-        return os.path.join(base, "FormPortal")
-    base = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
-    return os.path.join(base, "formportal")
+    return str(formportal_paths.portal_root())
+
+
+def _portal_program() -> Optional[str]:
+    for channel in CHANNELS:
+        found = formportal_paths.install_path(PORTAL, channel)
+        if found is None or not found.exists() or not formportal_paths.is_portal_install(PORTAL, found):
+            continue
+        if found.suffix == ".app" and found.is_dir():
+            inside = found / "Contents" / "MacOS" / PORTAL
+            if inside.is_file():
+                return str(inside)
+            continue
+        if found.is_dir():
+            named = [p for p in sorted(found.iterdir()) if p.is_file() and p.stem.lower() == PORTAL and (os.access(p, os.X_OK) or p.suffix.lower() == ".exe")]
+            if named:
+                return str(named[0])
+            continue
+        if os.access(found, os.X_OK) or found.suffix.lower() == ".exe":
+            return str(found)
+    return None
 
 
 def _products(path: str) -> List[Dict[str, Any]]:
@@ -91,7 +103,7 @@ def portal_binary() -> Optional[str]:
     override = os.environ.get("FORMPORTAL_BIN", "")
     if override:
         return override if os.path.isfile(override) else None
-    found = shutil.which("formportal")
+    found = shutil.which(PORTAL) or _portal_program()
     if found:
         return found
     if sys.platform == "darwin":
