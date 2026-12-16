@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">formDAM</string>
+    <string name="engine_failed">formDAM could not start its engine: %1$s</string>
+    <string name="webview_old">formDAM needs a newer Android System WebView. Update it from the Play Store, then open formDAM again.</string>
+    <string name="open_failed">formDAM could not read that file. It takes photos, videos and audio from other apps.</string>
+    <string name="too_large">That file is larger than formDAM takes from another app (4 GB).</string>
+    <string name="saved">Saved %1$s.</string>
+    <string name="save_failed">formDAM could not save that file.</string>
+</resources>

@@ -22,6 +22,14 @@ def health():
     }
 
 
+@router.get("/system/android")
+def android_state():
+    from .. import android_guard
+    from ..config import is_android
+
+    return {"android": is_android(), "missing": android_guard.missing() if is_android() else []}
+
+
 NOTICES_CAP = 16 * 1024 * 1024
 
 

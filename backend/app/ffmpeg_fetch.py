@@ -165,6 +165,8 @@ def _run() -> None:
 
 
 def start() -> None:
+    if os.environ.get("FORMDAM_PLATFORM") == "android":
+        return
     if prefer() or shutil.which("ffmpeg"):
         return
     if os.environ.get("FORM_FFMPEG_AUTO", "1" if getattr(sys, "frozen", False) else "0") == "0":

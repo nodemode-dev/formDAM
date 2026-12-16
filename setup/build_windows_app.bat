@@ -58,7 +58,7 @@ if "%FORMDAM_ENGINE_WINDOWED%"=="0" set "WINDOWED="
 pyinstaller --clean --noconfirm --onedir %WINDOWED% --name formdam-backend ^
   --collect-all uvicorn --collect-all PIL --collect-all pi_heif --exclude-module pillow_heif ^
   --collect-all cv2 --collect-all numpy --collect-all rawpy --collect-all exifread ^
-  --collect-all onnxruntime --collect-all cryptography ^
+  --collect-all onnxruntime --collect-all cryptography --collect-all keyring ^
   --hidden-import app.familyserver --collect-all pyzipper --collect-all Cryptodome ^
   --exclude-module pymobiledevice3 ^
   --hidden-import app.main ^

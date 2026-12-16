@@ -103,7 +103,7 @@ export function mountSidebar(host: HTMLElement): void {
   });
   const version = h("span", { class: "foot-version" }, "");
   const gearBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Settings" }, iconEl("gear"));
-  gearBtn.addEventListener("click", openSettings);
+  gearBtn.addEventListener("click", () => openSettings());
   const foot = h("div", { class: "side-foot" }, version, gearBtn);
   void api<{ version: string }>("/health").then((info) => {
     version.textContent = `v${info.version}`;

@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::sync::Mutex;
 
-use tauri::menu::{AboutMetadataBuilder, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder};
+use tauri::menu::MenuBuilder;
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 
 use tauri::image::Image;
@@ -19,6 +19,7 @@ mod desktop_entry;
 mod engine_start;
 #[cfg(target_os = "linux")]
 mod system_wayland;
+mod titlebar;
 mod ui_scale;
 #[cfg(windows)]
 mod win_job;
@@ -581,6 +582,19 @@ fn handle_ctrl_line(port: u16, line: &str) {
                 serde_json::json!({ "nonce": nonce, "ok": ok, "stored": kc_present() }),
             );
         }
+        "WINMIN" | "WINMAX" | "WINCLOSE" | "WINDRAG" | "TITLEBAR" => {
+            let _ = HANDLE.get().map(|h| {
+                let h2 = h.clone();
+                let kind = kind.to_string();
+                h.run_on_main_thread(move || titlebar::act(&h2, &kind, &nonce))
+            });
+        }
+        "QUIT" => {
+            if let Some(h) = HANDLE.get() {
+                kill_backend(h);
+            }
+            std::process::exit(0);
+        }
         "DESKTOPON" | "DESKTOPOFF" => {
             if let Some(h) = HANDLE.get() {
                 desktop_entry_set(h, kind == "DESKTOPON");
@@ -721,63 +735,16 @@ fn main() {
             #[cfg(target_os = "linux")]
             desktop_entry::sync(&handle, &DESKTOP);
 
-            let about = AboutMetadataBuilder::new()
-                .name(Some("FormDAM"))
-                .version(Some(env!("CARGO_PKG_VERSION")))
-                .comments(Some("Local-first digital asset manager for photos & video"))
-                .build();
-            let app_menu = SubmenuBuilder::new(app, "FormDAM")
-                .about(Some(about))
-                .separator()
-                .text("open-settings", "Settings...")
-                .separator()
-                .services()
-                .separator()
-                .hide()
-                .hide_others()
-                .show_all()
-                .separator()
-                .quit()
-                .build()?;
-            let edit_menu = SubmenuBuilder::new(app, "Edit")
-                .undo()
-                .redo()
-                .separator()
-                .cut()
-                .copy()
-                .paste()
-                .select_all()
-                .build()?;
-            let zoom_keys: [Option<&str>; 3] = if cfg!(target_os = "macos") {
-                [Some("CmdOrCtrl+="), Some("CmdOrCtrl+-"), Some("CmdOrCtrl+0")]
-            } else {
-                [None; 3]
-            };
-            let view_menu = SubmenuBuilder::new(app, "View")
-                .item(&MenuItem::with_id(app, "view-zoom-in", "Zoom In", true, zoom_keys[0])?)
-                .item(&MenuItem::with_id(app, "view-zoom-out", "Zoom Out", true, zoom_keys[1])?)
-                .item(&MenuItem::with_id(app, "view-zoom-reset", "Actual Size", true, zoom_keys[2])?)
-                .build()?;
-            let window_menu = SubmenuBuilder::new(app, "Window")
-                .minimize()
-                .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
-                .separator()
-                .close_window()
-                .build()?;
             #[cfg(target_os = "macos")]
-            window_menu.set_as_windows_menu_for_nsapp()?;
-            let menu = MenuBuilder::new(app)
-                .items(&[&app_menu, &edit_menu, &view_menu, &window_menu])
-                .build()?;
-            app.set_menu(menu)?;
+            {
+                let menu = titlebar::menu(&handle)?;
+                app.set_menu(menu)?;
+            }
             app.on_menu_event(|handle, event| {
-                let detail = match event.id().as_ref() {
-                    "open-settings" => "settings",
-                    "view-zoom-in" => "zoom-in",
-                    "view-zoom-out" => "zoom-out",
-                    "view-zoom-reset" => "zoom-reset",
-                    _ => return,
-                };
+                let detail = event.id().as_ref();
+                if detail.starts_with("tray-") || !detail.chars().all(|c| c.is_ascii_lowercase() || c == '-') {
+                    return;
+                }
                 if let Some(win) = handle.get_webview_window("main") {
                     let _ = win.eval(format!(
                         "window.dispatchEvent(new CustomEvent('dam-menu',{{detail:'{detail}'}}))"
@@ -804,6 +771,8 @@ fn main() {
                 WebviewUrl::App("splash.html".into()),
             )
             .title("FormDAM")
+            .decorations(!titlebar::own(&handle))
+            .initialization_script(&titlebar::init_script(&handle))
             .disable_drag_drop_handler()
             .transparent(true)
             .visible(false)

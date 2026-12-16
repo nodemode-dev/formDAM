@@ -41,6 +41,12 @@ export const EXTRA_GLYPHS = {
   share: '<path d="M12 3.5v11M8 7.5l4-4 4 4"/><path d="M8.5 10.5H6.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   sync: '<path d="M19.5 9A8 8 0 0 0 5.2 7.2L4 8.5M4.5 15a8 8 0 0 0 14.3 1.8l1.2-1.3"/><path d="M4 4v4.5h4.5M20 20v-4.5h-4.5"/>',
+  winMin: '<path d="M6 12.5h12"/>',
+  winMax: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  winRestore: '<rect x="6" y="9" width="9" height="9" rx="1.5"/><path d="M9 9V7.5A1.5 1.5 0 0 1 10.5 6h6A1.5 1.5 0 0 1 18 7.5v6a1.5 1.5 0 0 1-1.5 1.5H15"/>',
+  winClose: '<path d="M7 7l10 10M17 7L7 17"/>',
+  agents: '<rect x="4" y="5" width="16" height="12" rx="2.5"/><path d="M8 10l2.5 2L8 14M12.5 14H16"/><path d="M9 20.5h6"/>',
+  assistant: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
 } as const;
 
 export type ExtraIcon = keyof typeof EXTRA_GLYPHS;

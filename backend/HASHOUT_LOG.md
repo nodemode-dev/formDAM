@@ -1,5 +1,39 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### formdam_android.py, android_guard.py, config.is_android, dedup/visual._find_tool, ffmpeg_fetch.start · the engine on Android
+- refers-to: formdam_android (new) start, wait, stop, _environment; android_guard (new) FEATURES, available, missing, install_handler; config.is_android, notices_path FORMDAM_NOTICES; dedup/visual._find_tool FORMDAM_FFMPEG, FORMDAM_FFPROBE; ffmpeg_fetch.start; services/formapps.NotOnAndroid, open_plan; routers/assets.open_in_app; routers/system.android_state; requirements_android.txt (new)
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contract C5, group B. Chaquopy imports `formdam_android` and calls `start(filesDir, nativeLibraryDir, key)`: the key from the Android Keystore configures the shared key store first (the engine refuses to start without it), the library and config folders go under `files/formDAM`, a fresh window key is put in `FORMDAM_SHELL_KEY` just before `app.security` is imported (which removes it from the environment at once, as on the desktop), and uvicorn serves the same app on a free loopback port in a thread. `wait()` returns when that thread ends, so the shell can clear its engine provider. Python 3.13 on Android has no build of OpenCV, ONNX Runtime, rawpy, pi-heif, pypdfium2, resvg_py or RapidOCR. The engine already checks most of them before use; the places that import one directly raise ModuleNotFoundError, and `install_handler` turns that into 501 with "Not available on Android: [feature] need a package that has no Android build." No placeholder modules are installed, because formDAM's own `status()` checks import the package to decide and a placeholder would make them answer yes. FFmpeg cannot be downloaded and run on Android, so `ffmpeg_fetch.start` does nothing there and `_find_tool` takes `FORMDAM_FFMPEG` and `FORMDAM_FFPROBE`, which point at the programs in `nativeLibraryDir`. Open in the app refuses with its own sentence (501) instead of trying `xdg-open`.
+
+### services/agents.py, routers/agents.py · the agent dock's programs
+- refers-to: agents (new) AGENTS, find, listing, start, _terminal, _clean_env, LINUX_TERMINALS; routers/agents.py (new) GET /agents, POST /agents/{id}/start
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contract C3. formDAM had no dock and starts nothing in a terminal of its own, so the dock's programs run in the system's terminal: Terminal through osascript on macOS, a new console (`cmd /k`) on Windows, `$TERMINAL` or the first of x-terminal-emulator, GNOME Terminal, Konsole, Xfce Terminal, MATE Terminal, Tilix, kitty, Alacritty, foot, WezTerm and xterm on Linux, always in the library folder. A GUI app on macOS gets a short PATH, so the search adds the usual install folders (`~/.local/bin`, npm, bun, opencode and cargo bins, Homebrew). When Cursor or Antigravity is found as its editor launcher rather than its agent, it opens the library folder as an editor. Ollama runs `ollama run [model]` with the model chosen for the Ollama provider, and counts as present when a server answers at that provider's address even without the program. Only the window starts programs, and the child's environment drops every `FORMDAM_`, `DAM_` and `DAMP_` variable. The install lines are the family's (`agent_lookup.py` in the other apps).
+
+### services/providers.py, routers/assistant.py, services/keys.py, form_secrets.py · providers, the Assistant and keys
+- refers-to: providers (new) PRESETS, normalised, check, load, assistant, save, key_set, key_clear, key_views, models, wire, Conversation, begin, resume, end; routers/assistant.py (new) /providers, /providers/{id}/key, /providers/{id}/models, /assistant, /assistant/{id}; keys (new) start, ready, get, put, kept; form_secrets (the shared file, unchanged); main.lifespan keys.start
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contracts C2 and C5. providers.py is the family's shape (FormSculpt's), stored as JSON in the library's settings rows `providers` and `assistant`, the existing settings store. OpenCode's endpoint is chosen per model: `gpt-` on `/responses`, a model its list marks Anthropic on `/inference/anthropic/v1/messages`, the rest on `/chat/completions`; a stored `https://opencode.ai/zen/v1` keeps working. The Assistant's conversation lives in the engine (eight at most, dropped after fifteen idle minutes) so the key never reaches the window: the window posts its question with its own `run_command` tool, runs the calls the model makes through its command list, and posts the results back. Keys go through `form_secrets` (`configure("formdam", libraries.config_dir())`, keychain first, else `secrets.sealed` with its key under the user config folder's `formdam`), are set and removed only by the window, and are answered as present, last four characters, where they are kept, or the store's error. formDAM kept no API keys before, so nothing is migrated.
+
+### routers/importer.py set_window action and desktop_titlebar · window actions for the drawn titlebar
+- refers-to: WindowIn.action, desktop_titlebar, WINDOW_ACTIONS, set_window
+- kind: feature
+- logged: v1.35.0 · 2026-12-15
+
+Contract C4. The window has no Tauri IPC, so its titlebar's minimise, maximise or restore, close, drag and Quit, and the Linux titlebar setting, are printed as `FORMDAM-CTRL WINMIN`, `WINMAX`, `WINCLOSE`, `WINDRAG`, `QUIT` and `TITLEBAR 0|1`, like the window blur. They are refused (409) unless the desktop shell has announced itself, so a browser tab or the Android app cannot ask for them.
+
+### services/formportal_paths.py, services/formapps.py · FormPortal found the family's way
+- refers-to: formportal_paths (the family's copy: portal_root, apps_folder, install_path, is_portal_install); formapps._portal_root, _portal_program, portal_binary, CHANNELS
+- kind: fix
+- logged: v1.35.0 · 2026-12-15
+
+Contract C1. formapps looked for FormPortal's catalogue under `dev.formai.portal` on macOS, which FormPortal has moved to `studio.formai.portal`, and found the `formportal` program only on PATH or in /Applications. It now resolves FormPortal's data folder with the family's `portal_root()` and, when the program is not on PATH, takes the install FormPortal recorded in `installed.json` for the stable, beta or dev channel, accepted only when it lies in the apps folder `preferences.json` names for FormPortal (`app_folders`, else `apps_folder`, else `<root>/apps`).
 ### routers/importer.py /system/ui-scale, DISPLAY shell and scale · the interface size, relayed for the shell
 - refers-to: routers/importer.py DISPLAY (shell, scale), _scale, ShellDisplayIn.scale, get_ui_scale, set_ui_scale
 - kind: feature

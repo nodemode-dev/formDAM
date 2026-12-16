@@ -1,9 +1,15 @@
-import { hydrateStatePrefs, loadAlbums, on, refreshSummary, specKey, state, syncRoute } from "./engine/store.js";
-import { registerOrganize } from "./ui/components/organize.js";
+import { hydrateStatePrefs, loadAlbums, navigate, on, refreshSummary, specKey, state, syncRoute } from "./engine/store.js";
+import { api } from "./engine/api.js";
+import { bindKeys, platform, register as registerCommand, shellInfo } from "./engine/commands.js";
+import { mountChrome, windowAction } from "./ui/chrome.js";
+import { mountAndroid } from "./ui/android-window.js";
+import { openAgents } from "./ui/components/agents.js";
+import { openAssistant } from "./ui/components/assistant.js";
+import { openKeywordManager, registerOrganize } from "./ui/components/organize.js";
 import { mountImportsPage, mountKeywordsPage } from "./ui/components/pages.js";
 import { mountPlacesPage, mountTripsPage, registerPlaces } from "./ui/components/places.js";
 import { mountPetsPage, mountSubjectsPage, registerDiscover } from "./ui/components/discover.js";
-import { registerFind } from "./ui/components/find.js";
+import { advancedFindFlow } from "./ui/components/find.js";
 import { registerEditor } from "./ui/components/editor.js";
 import { registerAssetBodies } from "./ui/components/assetbodies.js";
 import { registerOutputs } from "./ui/components/outputs.js";
@@ -13,7 +19,7 @@ import { mountDiskPage, mountLibraryPage, registerLibraryDrops } from "./ui/comp
 import { initPrefs, prefGet } from "./engine/prefstore.js";
 import { loadDesktopEntry, setDesktopEntry } from "./engine/desktopentry.js";
 import { scaleHost, shellScale } from "./engine/scalehost.js";
-import { bootScale, scaleChord, syncScale, useScaleBridge, zoomIn, zoomOut, zoomReset } from "./ui/ui-scale.js";
+import { bootScale, syncScale, useScaleBridge, zoomIn, zoomOut, zoomReset } from "./ui/ui-scale.js";
 import { toast } from "./ui/toast.js";
 import { openSession, showLockout } from "./engine/session.js";
 import { applyTheme, loadTheme } from "./engine/theme.js";
@@ -116,18 +122,73 @@ const backgroundControl = {
 registerBackground(backgroundControl);
 if (themePrefs.background) backgroundControl.enable();
 
-window.addEventListener("dam-menu", (event) => {
-  const detail = (event as CustomEvent).detail;
-  if (detail === "settings") openSettings();
-  else if (detail === "zoom-in") void zoomIn();
-  else if (detail === "zoom-out") void zoomOut();
-  else if (detail === "zoom-reset") void zoomReset();
+let lastField: HTMLInputElement | HTMLTextAreaElement | HTMLElement | null = null;
+document.addEventListener("focusin", (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest("input, textarea, [contenteditable=\"true\"]")) lastField = target;
 });
-
-const menuBarZooms = host.shell && /Mac/.test(navigator.platform);
-document.addEventListener("keydown", (event) => {
-  if (!menuBarZooms && scaleChord(event)) event.preventDefault();
+const fieldReady = (): boolean => !!lastField && lastField.isConnected;
+const editCommand = (name: string) => (): void => {
+  if (!lastField) return;
+  lastField.focus();
+  if (name !== "paste") {
+    document.execCommand(name);
+    return;
+  }
+  void navigator.clipboard.readText()
+    .then((text) => { document.execCommand("insertText", false, text); })
+    .catch(() => toast("formDAM was not allowed to read the clipboard here; press Ctrl+V in the field instead", "error"));
+};
+const noModal = (): boolean => !document.querySelector(".modal-backdrop");
+const go = (hash: string) => ({ run: () => navigate(hash) });
+const desktopWindow = (): boolean => host.shell && platform() !== "android";
+registerCommand("settings", { run: () => openSettings() });
+registerCommand("import", go("#/import"));
+registerCommand("libraries", go("#/libraries"));
+registerCommand("disk", go("#/disk"));
+registerCommand("quit", { run: () => windowAction("quit"), enabled: desktopWindow });
+for (const [id, name] of [["undo", "undo"], ["redo", "redo"], ["cut", "cut"], ["copy", "copy"], ["paste", "paste"], ["select-all", "selectAll"]]) {
+  registerCommand(id, { run: editCommand(name), enabled: fieldReady });
+}
+registerCommand("go-library", go("#/library"));
+registerCommand("go-collections", go("#/collections"));
+registerCommand("go-albums", go("#/albums"));
+registerCommand("go-people", go("#/people"));
+registerCommand("go-places", go("#/places"));
+registerCommand("go-dedup", go("#/dedup"));
+registerCommand("go-hidden", go("#/hidden"));
+registerCommand("go-trash", go("#/trash"));
+registerCommand("find", { run: () => advancedFindFlow(), enabled: noModal });
+registerCommand("keywords", { run: () => openKeywordManager() });
+registerCommand("zoom-in", { run: () => void zoomIn() });
+registerCommand("zoom-out", { run: () => void zoomOut() });
+registerCommand("zoom-reset", { run: () => void zoomReset() });
+let desktopTitlebar = shellInfo()?.chrome === "row";
+registerCommand("desktop-titlebar", {
+  checked: () => desktopTitlebar,
+  enabled: () => shellInfo()?.os === "linux",
+  run: () => {
+    const on = !desktopTitlebar;
+    desktopTitlebar = on;
+    void api("/system/window", { method: "POST", body: JSON.stringify({ desktop_titlebar: on }) })
+      .then(() => toast(on ? "formDAM uses the desktop's titlebar from its next start" : "formDAM draws its own titlebar from its next start"))
+      .catch((err: Error) => {
+        desktopTitlebar = !on;
+        toast(err.message, "error");
+      });
+  },
 });
+registerCommand("minimize", { run: () => windowAction("minimize"), enabled: desktopWindow });
+registerCommand("maximize", { run: () => windowAction("maximize"), enabled: desktopWindow });
+registerCommand("close", { run: () => windowAction("close"), enabled: desktopWindow });
+registerCommand("agents", { run: () => openAgents() });
+registerCommand("assistant", { run: () => openAssistant() });
+registerCommand("about", { run: () => openSettings("app") });
+registerCommand("providers", { run: () => openSettings("providers") });
+registerCommand("notices", { run: () => openSettings("app") });
+bindKeys();
+mountChrome();
+mountAndroid();
 
 window.addEventListener("dragover", (event) => event.preventDefault());
 window.addEventListener("drop", (event) => event.preventDefault());
@@ -146,7 +207,6 @@ mountViewer(document.body);
 registerOrganize();
 registerPlaces();
 registerDiscover();
-registerFind();
 registerEditor();
 registerAssetBodies();
 registerOutputs();

@@ -33,6 +33,7 @@ Adobe, Bridge, Lightroom and Photoshop are either registered trademarks or trade
 | Pillow | MIT-CMU | image decode/thumbs |
 | numpy | BSD-3-Clause | embeddings math |
 | cryptography | Apache-2.0 OR BSD-3-Clause | vault encryption at rest (X25519, HKDF-SHA256, AES-256-GCM); the wheel bundles OpenSSL 3 (Apache-2.0). Dual license, both options permissive (same class as tauri's MIT OR Apache-2.0): flagged for owner review per policy |
+| keyring 25.7.0 (Python) | MIT | language model provider keys in the system keychain (macOS Keychain, Windows Credential Manager, the Secret Service on Linux) through the family's shared key store `app/form_secrets.py`; its dependencies jaraco.classes, jaraco.context, jaraco.functools and more-itertools (MIT), SecretStorage and jeepney (BSD-3-Clause and MIT, Linux) and pywin32-ctypes (BSD-3-Clause, Windows) |
 | opencv-python-headless | Apache-2.0 | YuNet/SFace inference. On Linux and Windows the wheel also bundles FFmpeg's libraries (LGPL-2.1-or-later, separate shared libraries, source at ffmpeg.org) and OpenSSL (OpenSSL licence); see the wheel's LICENSE-3RD-PARTY.txt. The macOS wheel carries GPL FFmpeg parts (libx264, libx265, rubberband, vidstab, postproc), so macOS builds install OpenCV from source without FFmpeg (formcompiler's `setup.macos`) and `setup/build_macos_app` stops if any of those libraries reach the engine |
 | pi-heif 1.4.0 | BSD-3-Clause (bindings); the binary wheel as a whole is LGPL-3.0 because of its libraries | HEIC and HEIF decode only. The wheel bundles libheif and libde265 (both LGPL-3.0) as separate shared libraries in a `--onedir` engine, so they stay dynamically linked and replaceable; source at github.com/strukturag/libheif and github.com/strukturag/libde265. Replaces pillow-heif, whose wheels also bundle the x265 encoder (GPL-2.0), excluded from the freeze with `--exclude-module pillow_heif`. Revisit before any store distribution |
 | exifread | BSD-3-Clause | EXIF, GPS & Apple maker-note read (metasvc) |
@@ -76,6 +77,21 @@ Tauri links these crates unedited (no `[patch]` and no vendored copy):
 | r-efi | MIT OR Apache-2.0 OR LGPL-2.1-or-later | used under MIT |
 
 The Linux bundles also carry the build machine's WebKitGTK, GTK and GLib (LGPL-2.1-or-later) as separate shared libraries. This ledger, LICENSE and THIRD-PARTY-NOTICES.txt ship inside every installer (`bundle.resources`); THIRD-PARTY-NOTICES.txt is also frozen into the engine, which shows it under Settings > App > About formDAM, Licences and notices.
+
+## Shipped inside the Android app
+
+The APK carries the engine's Python, the window and the shell; `setup/notices_android.py` writes its own THIRD-PARTY-NOTICES.txt from what it carries (kept texts in `setup/licence_texts/android/`), and LICENSE, NOTICE.md and this ledger go in beside it.
+
+| Component | License | Notes |
+| --- | --- | --- |
+| Chaquopy 17.2.0 | MIT | embeds the Python 3.13 runtime and runs the engine inside the app |
+| Python runtime (Chaquopy's Android build) with OpenSSL 3, SQLite, bzip2 and xz | PSF-2.0; Apache-2.0; public domain; bzip2-1.0.6; 0BSD and public domain | linked by the runtime, as on the desktop |
+| AndroidX AppCompat, Activity, Core and WebKit | Apache-2.0 | the shell's window and its start-of-document scripts |
+| Kotlin standard library 2.2.21 | Apache-2.0 | the shell is written in Kotlin |
+| Pillow 11.0.0, numpy 1.26.2, cryptography 42.0.8 with cffi 1.17.1, Brotli 1.1.0, pycryptodomex 3.21.0 | as on the desktop (MIT-CMU, BSD-3-Clause, Apache-2.0 OR BSD-3-Clause, MIT-0, MIT, BSD-2-Clause and public domain) | Chaquopy's Android builds of the engine's packages; pydantic-core 2.50.5 (MIT) is built from its source by `setup/android_wheels.py`; the pure Python packages are the desktop's |
+| FFmpeg and ffprobe 7.1.5 for aarch64-linux-android | LGPL-2.1-or-later (`--disable-gpl --disable-nonfree`; libopus and libvpx BSD-3-Clause) | from the formai-binaries release the engine's record names, checked against its SHA-256, carried as `lib/arm64-v8a/libffmpeg.so`, `libffprobe.so` and the FFmpeg libraries under their own names; separate programs the engine starts as their own processes, never linked into the app and replaceable. The release carries the source; the LGPL text is in the APK's notices |
+
+Not carried on Android, because they have no Android build for Python 3.13: opencv-python-headless, onnxruntime and the ONNX models, rawpy, pi-heif, pypdfium2, resvg_py, rapidocr-onnxruntime and keyring (the Android Keystore wraps the data key instead).
 
 ## Build-time only (never distributed)
 

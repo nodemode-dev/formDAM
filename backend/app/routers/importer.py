@@ -1,7 +1,7 @@
 import os
 import tempfile
 import shutil
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, File, Request, UploadFile
 from fastapi.responses import Response
@@ -136,11 +136,26 @@ class WindowIn(BaseModel):
     blur: int | None = None
     clear: bool | None = None
     ready: bool | None = None
+    action: Literal["minimize", "maximize", "close", "drag", "quit"] | None = None
+    desktop_titlebar: bool | None = None
+
+
+WINDOW_ACTIONS = {"minimize": "WINMIN", "maximize": "WINMAX", "close": "WINCLOSE", "drag": "WINDRAG", "quit": "QUIT"}
 
 
 @router.post("/system/window")
 def set_window(body: WindowIn):
     out = {}
+    if body.action is not None:
+        if not DISPLAY["shell"]:
+            raise HTTPException(409, detail="Only the formDAM desktop app can change its window this way")
+        print(f"FORMDAM-CTRL {WINDOW_ACTIONS[body.action]} 1", flush=True)
+        out["action"] = body.action
+    if body.desktop_titlebar is not None:
+        if not DISPLAY["shell"]:
+            raise HTTPException(409, detail="The titlebar is the formDAM desktop app's setting")
+        print(f"FORMDAM-CTRL TITLEBAR {1 if body.desktop_titlebar else 0}", flush=True)
+        out["desktop_titlebar"] = body.desktop_titlebar
     if body.blur is not None:
         blur = max(0, min(64, int(body.blur)))
         print(f"FORMDAM-CTRL WINBLUR {blur}", flush=True)

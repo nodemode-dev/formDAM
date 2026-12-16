@@ -29,10 +29,17 @@ def env(name: str, default: str) -> str:
     return default
 
 
+def is_android() -> bool:
+    return env("PLATFORM", "") == "android"
+
+
 NOTICES_NAME = "THIRD-PARTY-NOTICES.txt"
 
 
 def notices_path() -> str:
+    given = env("NOTICES", "")
+    if given:
+        return given
     bundled = os.path.join(getattr(sys, "_MEIPASS", ""), NOTICES_NAME)
     return bundled if getattr(sys, "frozen", False) else os.path.join(REPO_ROOT, NOTICES_NAME)
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="formdam_background">#0A0806</color>
+
+    <style name="Theme.Formdam" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/formdam_background</item>
+        <item name="android:statusBarColor">@color/formdam_background</item>
+        <item name="android:navigationBarColor">@color/formdam_background</item>
+        <item name="colorPrimary">@color/formdam_background</item>
+        <item name="colorAccent">#F0A84B</item>
+    </style>
+</resources>

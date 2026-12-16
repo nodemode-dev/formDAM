@@ -7,10 +7,10 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .config import VERSION, cache_dir, env, originals_dir
-from . import ffmpeg_fetch, mediacodecs, upgrade_thumbs, wiring
+from . import android_guard, ffmpeg_fetch, mediacodecs, upgrade_thumbs, wiring
 from .db import init_db, q, ex, setting_get, setting_set
 from .services import classify
-from .routers import albums, assets, audio, automation, browse, curate, dedup, discover, edit, files, geo, importer, library, mediaapi, organize, output, packages, people, plaincopies, render, syncapi, system, trash
+from .routers import agents, albums, assets, assistant, audio, automation, browse, curate, dedup, discover, edit, files, geo, importer, library, mediaapi, organize, output, packages, people, plaincopies, render, syncapi, system, trash
 from .security import local_only_guard
 
 mimetypes.add_type("text/javascript", ".js")
@@ -21,6 +21,10 @@ ffmpeg_fetch.start()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from .config import is_android
+    from .services import keys
+    if not is_android():
+        keys.start()
     init_db()
     from . import security
     if security.LAUNCH_GENERATED:
@@ -83,8 +87,9 @@ mediacodecs.register()
 wiring.connect()
 app = FastAPI(title="formDAM", version=VERSION, lifespan=lifespan)
 app.middleware("http")(local_only_guard)
+android_guard.install_handler(app)
 
-for module in (automation, system, importer, browse, render, edit, organize, files, geo, discover, output, curate, library, packages, syncapi, mediaapi, audio, assets, albums, people, trash, dedup, plaincopies):
+for module in (automation, system, importer, browse, render, edit, organize, files, geo, discover, output, curate, library, packages, syncapi, mediaapi, audio, assets, albums, people, trash, dedup, plaincopies, assistant, agents):
     app.include_router(module.router, prefix="/api")
 
 _dist = env("DIST", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "frontend", "dist"))

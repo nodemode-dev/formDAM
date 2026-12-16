@@ -67,6 +67,7 @@
   --z-viewer: 100;
   --z-editor: 120;
   --z-modal: 200;
+  --z-titlebar: 240;
   --z-menu: 250;
   --z-toast: 300;
 }
