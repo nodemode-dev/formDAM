@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35.1
+
+A small fix release.
+
+### Fixed
+- Android: the app now carries FFmpeg, so video thumbnails and probing work on the device. Before, there was no Android FFmpeg to carry and the Android build stopped.
+
 ## 1.35.0
 
 formDAM comes to Android, gains language model providers with an Assistant and an agent dock, and draws its own titlebar on Linux and Windows.
