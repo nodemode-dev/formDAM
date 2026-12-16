@@ -1,5 +1,12 @@
 # backend HASHOUT_LOG · formDAM
 current: v1.27.2 · 2026-10-22
+### app/ffmpeg_record.py · the record names ffmpeg-7.1.5-3, with the Android build
+- refers-to: ffmpeg_record RELEASE, FILES["aarch64-linux-android"]; THIRD-PARTY-NOTICES.txt (binary: ffmpeg); setup/android_binaries.py
+- kind: fix
+- logged: v1.35.1 · 2026-12-16
+
+formai-binaries published `ffmpeg-7.1.5-3`: the four desktop builds of 7.1.5-2 byte for byte under new archive names, plus `aarch64-linux-android`. 7.1.5-2 had no Android build, so `setup/build_android` stopped at step 4. `RELEASE` is now 7.1.5-3 and the nine Android files are pinned by hand from the published `ffmpeg-licence.json` (whose hash its `SHA256SUMS` lists); the desktop pins are unchanged, since the files are the same. The shared install folder carries the release in its name, so a computer with `formcut-binaries/ffmpeg-7.1.5-2` downloads once more into `ffmpeg-7.1.5-3`. The notices' ffmpeg section is edited to what `setup/notices.py` writes for it. Checked against the real release: `setup/android_binaries.py` exits 0 with every file matching and `libffmpeg.so` and `libffprobe.so` in jniLibs; `ffmpeg_fetch.fetch()` on Linux into a temporary data folder installs and runs `ffmpeg -version`.
+
 ### formdam_android.py, android_guard.py, config.is_android, dedup/visual._find_tool, ffmpeg_fetch.start · the engine on Android
 - refers-to: formdam_android (new) start, wait, stop, _environment; android_guard (new) FEATURES, available, missing, install_handler; config.is_android, notices_path FORMDAM_NOTICES; dedup/visual._find_tool FORMDAM_FFMPEG, FORMDAM_FFPROBE; ffmpeg_fetch.start; services/formapps.NotOnAndroid, open_plan; routers/assets.open_in_app; routers/system.android_state; requirements_android.txt (new)
 - kind: feature

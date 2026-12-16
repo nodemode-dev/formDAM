@@ -6,7 +6,7 @@
 - `Engine.whenReady` unwraps the data key with `FormSecretKey.load(context, "formdam-secrets")`, then calls `formdam_android.start(filesDir, nativeLibraryDir, key)`. Without the key the engine does not start and the message is shown as it is.
 - `formdam_android.py` sets `FORMDAM_PLATFORM=android`, the library and config folders under `files/formDAM`, `FORMDAM_FFMPEG` and `FORMDAM_FFPROBE` (libffmpeg.so and libffprobe.so in `nativeLibraryDir`), and returns `http://127.0.0.1:[port]` and the window key.
 - Packages without an Android build (OpenCV, ONNX Runtime, rawpy, pi-heif, pypdfium2, resvg_py, RapidOCR) are listed in `backend/app/android_guard.py`; `GET /api/system/android` names them and Settings > App shows them on the device.
-- FFmpeg comes from formai-binaries at build time (`setup/android_binaries.py`, triple `aarch64-linux-android`), every library copied into `jniLibs` under its own name. While no such release exists, `setup/build_android` stops unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`.
+- FFmpeg comes from formai-binaries at build time (`setup/android_binaries.py`, triple `aarch64-linux-android`), every library copied into `jniLibs` under its own name. The record names release 7.1.5-3, which has it; with a record that has no Android build, `setup/build_android` stops unless `FORMAI_ANDROID_ALLOW_MISSING_BINARIES=1`.
 - Files come in from VIEW, SEND and SEND_MULTIPLE with `content:` addresses only, up to 4 GB each, into `files/formDAM/Inbox`, then the window imports them with `move`.
 - The window reads `window.__FORM_PLATFORM__` (`desktop`, `tablet`, `phone`) in its boot script; the full menu row shows on every form factor and scrolls sideways when narrow.
 
