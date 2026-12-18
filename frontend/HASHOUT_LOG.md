@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.27.7 · 2026-10-25
+### package.json, package-lock.json · Vite 8.3.8, no version change
+- refers-to: package.json devDependencies vite; package-lock.json
+- kind: fix
+- logged: after v1.35.1 · 2026-12-17
+
+GHSA-p4f5-76q4-ffq7 (critical): Vite 8.3.0 to 8.3.6 lets a dev server exposed to the network run code sent to it, and `npm audit` failed CI on the locked 8.3.5. Vite moves to 8.3.8 as an exact pin (`npm install --save-exact vite@8.3.8`) in place of `^8.1.5`; 8.3.8 is the newest 8.3 release, so the window stays on the minor it was built and checked with. The dev server was never exposed (`server.host` is false) and Vite does not ship in the app. The lockfile and the devDependencies order in package.json are npm's output; the lockfile also moves rolldown 1.2.15 to 1.2.19 and @rolldown/pluginutils 1.0.1 to 1.1.2, and npm 10 drops the `libc` lines it does not write. Checked: `npm ci`, `npm audit --audit-level=low` (0 vulnerabilities), `npm test`, `npm run build`, `python setup/notices.py --check`.
+
 ### engine/commands.json, engine/commands.ts, ui/chrome.ts, styles/chrome.css, index.html boot script · one command list, the titlebar and the menu row
 - refers-to: commands.json (new, also read by ../src-tauri/src/titlebar.rs); commands.ts (new) platform, shellInfo, formFactor, menusFor, register, run, enabled, checked, shortcutText, matches, bindKeys, forAssistant; chrome.ts (new) mountChrome, windowAction; chrome.css (new); contextmenu.ts hint, disabled, extraClass, contextMenuOpen; icons-extra.ts winMin, winMax, winRestore, winClose, agents, assistant; tokens.css --z-titlebar; main.ts the register calls; find.ts registerFind removed
 - kind: feature
