@@ -24,7 +24,8 @@ log = logging.getLogger(__name__)
 
 
 def host_triple() -> str:
-    arch = "aarch64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
+    named = os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE") or "AMD64" if os.name == "nt" else platform.machine()
+    arch = "aarch64" if named.lower() in ("arm64", "aarch64") else "x86_64"
     if sys.platform == "darwin":
         return f"{arch}-apple-darwin"
     if os.name == "nt":

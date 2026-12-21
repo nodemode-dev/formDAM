@@ -10,6 +10,8 @@ if sys.stdout is None:
 if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
+import engine_start  # noqa: E402
+
 
 def resource_dir() -> str:
     return getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -53,10 +55,12 @@ def selfcheck() -> int:
 
 
 def _serve(port: int) -> None:
+    starting = engine_start.watch_start("formdam")
     import uvicorn
 
     from app.main import app as fastapi_app
 
+    starting.set()
     uvicorn.run(fastapi_app, host="127.0.0.1", port=port, log_level="info")
 
 
@@ -111,6 +115,7 @@ def _open_log():
 
 
 def main() -> int:
+    engine_start.no_wmi()
     if "--selfcheck" in sys.argv:
         return selfcheck()
     if len(sys.argv) > 1 and sys.argv[1] == "--share":
