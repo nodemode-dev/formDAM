@@ -6,7 +6,7 @@ there is nothing earlier to move into the store.
 
 from typing import Optional
 
-from .. import form_secrets, libraries
+from .. import form_secrets, key_index, libraries
 from ..config import is_android
 
 APP_ID = "formdam"
@@ -29,15 +29,30 @@ def ready() -> None:
 
 def get(name: str) -> Optional[str]:
     ready()
-    return form_secrets.get(name)
+    return key_index.get(name)
 
 
 def put(name: str, value: str) -> None:
     ready()
     if value:
-        form_secrets.set(name, value)
+        key_index.put(name, value)
     else:
-        form_secrets.delete(name)
+        key_index.delete(name)
+
+
+def saved(name: str) -> tuple[bool, str]:
+    """Whether a key is kept and its last four characters, answered from keys.json without reading a key."""
+    ready()
+    return key_index.summary(name)
+
+
+def look_again() -> None:
+    """For the providers page: lists the keys an earlier formDAM saved, should the key store have refused before."""
+    try:
+        ready()
+        key_index.adopt()
+    except (SecretsError, OSError):
+        pass
 
 
 def kept() -> str:
