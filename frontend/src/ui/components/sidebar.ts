@@ -5,6 +5,7 @@ import { navigate, on, state } from "../../engine/store.js";
 import { h } from "../dom.js";
 import { patchList } from "../keyed.js";
 import { iconEl, type IconName } from "../icons.js";
+import { mountSidePanel } from "../side-panel.js";
 import { openSettings } from "./settings.js";
 
 interface RowSpec {
@@ -102,7 +103,7 @@ export function mountSidebar(host: HTMLElement): void {
     highlight();
   });
   const version = h("span", { class: "foot-version" }, "");
-  const gearBtn = h("button", { class: "icon-btn", type: "button", "aria-label": "Settings" }, iconEl("gear"));
+  const gearBtn = h("button", { class: "icon-btn", type: "button", title: "Settings", "aria-label": "Settings", "aria-haspopup": "dialog", "aria-expanded": "false", "data-prefs-open": "" }, iconEl("gear"));
   gearBtn.addEventListener("click", () => openSettings());
   const foot = h("div", { class: "side-foot" }, version, gearBtn);
   void api<{ version: string }>("/health").then((info) => {
@@ -147,6 +148,7 @@ export function mountSidebar(host: HTMLElement): void {
   renderAlbums();
   highlight();
   host.append(root);
+  mountSidePanel(host);
 }
 
 export function summaryCount(key: string): string {

@@ -1,5 +1,20 @@
 # frontend HASHOUT_LOG · formDAM
-current: v1.27.7 · 2026-10-25
+current: v1.36.0 · 2026-12-21
+### engine/family-looks.ts, engine/theme.ts, styles/looks.css, ui/components/settings.ts · the family's 26 looks beside formDAM's glass
+- refers-to: family-looks.ts (new) FAMILY_LOOKS, lookVars, readable, inkOn; theme.ts ThemePrefs.look, applyTheme; looks.css (new); app.css .pop-surface --pop-bg, --pop-solid; settings.ts lookCard, familyGrid, ownGrid (replaces oledCheck)
+- kind: feature
+- logged: v1.36.0 · 2026-12-21
+
+formDAM had one look and a true black switch. A look writes formDAM's own colour names on the root element, so no component changed. `look` empty is the glass as before and stays the default, and a saved `amoled` still means the glass in true black, now a card under More looks. Panels are at least 66% solid in a dark look and 82% in a light one, because clear glass over a light page does not read; menus and dialogs are 96% (92% for menus in the glass). Faint text and, in light looks, the accent are moved until they read at 4.5:1. The viewer, editor, slideshow and compare keep dark colours in every look, since photos are judged there. `github-dark` is labelled Harbor Dark: CLAUDE.md keeps other vendors' names out.
+
+### ui/settings-wire.ts, ui/side-panel.ts, ui/contextmenu.ts, ui/chrome.ts, styles/window.css, public/splash.html, theme/icons.js gear · Settings, side panel, menus and splash as in the family
+- refers-to: settings-wire.ts (new) wireSettings; side-panel.ts (new) mountSidePanel; contextmenu.ts openContextMenu MenuKeys, closeContextMenu; chrome.ts barKeys, show; settings.ts openNow
+- kind: feature
+- logged: v1.36.0 · 2026-12-21
+
+Settings keeps its panes; the tab list became a floating rail joined to the window by a line, and the window moves by its head. The place, the fold, the panel's width and whether it is hidden are kept through prefstore, so the engine holds them and a new port loses nothing. Settings pressed again closes it. Menus open on press and answer Alt, F10, Alt and a letter, the arrows, Home, End and typed letters; a menu with the focus gives it back when it closes. formDAM opens on its library, so it gets no home page, and it has no agent dock, so no tour. The splash has the family's layout with a 4 second bar.
+- Checked: the built window in Chrome at 1360 and 860 px (menus, keys, seam, Settings, Paper, Blossom, Cocoa, FORM-DARK, splash), `npm test`. Not checked: Safari's engine, a packaged app, photos in the light looks (the test library was empty).
+
 ### package.json, package-lock.json · Vite 8.3.8, no version change
 - refers-to: package.json devDependencies vite; package-lock.json
 - kind: fix

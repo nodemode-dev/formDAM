@@ -10,6 +10,8 @@ import {
 import { h } from "../dom.js";
 import { iconEl, type IconName } from "../icons.js";
 import { openModal, textField } from "../modal.js";
+import { wireSettings } from "../settings-wire.js";
+import { FAMILY_LOOKS } from "../../engine/family-looks.js";
 import { toast } from "../toast.js";
 import { privacyPane } from "./privacy.js";
 import { thirdPartyNotices } from "./notices.js";
@@ -34,9 +36,26 @@ const SLIDERS: Array<{ key: keyof ThemePrefs["glass"]; label: string; min: numbe
   { key: "opacity", label: "Opacity", min: 0.02, max: 0.35, step: 0.01 },
 ];
 
+let openNow: { close: () => void; activate: (key: string) => void } | null = null;
+const sayOpen = (on: boolean): void => {
+  for (const button of document.querySelectorAll("[data-prefs-open]")) button.setAttribute("aria-expanded", String(on));
+};
+
 export function openSettings(tab?: string): void {
+  if (openNow) {
+    if (tab) openNow.activate(tab);
+    else openNow.close();
+    return;
+  }
+  const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const prefs = loadTheme();
-  const modal = openModal("Settings", 780, () => document.removeEventListener(UI_SCALE_EVENT, onScale));
+  const modal = openModal("Settings", 640, () => {
+    document.removeEventListener(UI_SCALE_EVENT, onScale);
+    openNow = null;
+    sayOpen(false);
+    if (from?.isConnected && document.activeElement === document.body) from.focus();
+  });
+  let wire: ReturnType<typeof wireSettings> | undefined;
 
   const scaleRow = h("div", { class: "chip-row scale-row" });
   const scaleInput = h("input", {
@@ -85,7 +104,22 @@ export function openSettings(tab?: string): void {
       node.classList.toggle("active", node.dataset.color === prefs.accent);
     });
     customInput.classList.toggle("active", !ACCENT_SWATCHES.includes(prefs.accent));
+    for (const [id, card] of lookCards) card.setAttribute("aria-pressed", String(id === (prefs.look || (prefs.amoled ? "own-black" : "own"))));
   }
+  const lookCards = new Map<string, HTMLElement>();
+  const lookCard = (id: string, label: string, fill: string, edge: string, choose: () => void): HTMLElement => {
+    const card = h("button", { class: "look-card", type: "button", title: label }, h("i", { style: `background:${fill};border-color:${edge}` }), h("span", {}, label));
+    card.addEventListener("click", () => {
+      choose();
+      commit();
+    });
+    lookCards.set(id, card);
+    return card;
+  };
+  const familyGrid = h("div", { class: "look-grid" }, ...FAMILY_LOOKS.map((look) => lookCard(look.id, look.label, look.tones[1], look.tones[4], () => Object.assign(prefs, { look: look.id, amoled: false }))));
+  const ownGrid = h("div", { class: "look-grid" },
+    lookCard("own", "formDAM Glass", "#1b1611", "#5a4a36", () => Object.assign(prefs, { look: "", amoled: false })),
+    lookCard("own-black", "Glass, true black", "#000000", "#3a3a3a", () => Object.assign(prefs, { look: "", amoled: true })));
 
   for (const color of ACCENT_SWATCHES) {
     const swatch = h("button", { class: "swatch", type: "button", style: `background:${color}`, "aria-label": color });
@@ -102,6 +136,7 @@ export function openSettings(tab?: string): void {
     commit();
   });
   swatchRow.append(customInput);
+  markActive();
 
   const sliderRows = SLIDERS.map((spec) => {
     const input = h("input", {
@@ -214,7 +249,7 @@ export function openSettings(tab?: string): void {
     const items = readPresets().map((preset) => {
       const applyBtn = h("button", { class: "btn", type: "button" }, "Apply");
       applyBtn.addEventListener("click", () => {
-        Object.assign(prefs, JSON.parse(JSON.stringify(preset.prefs)) as ThemePrefs);
+        Object.assign(prefs, { look: "" }, JSON.parse(JSON.stringify(preset.prefs)) as ThemePrefs);
         commit();
         pushWindow();
         toast(`Preset "${preset.name}" applied`);
@@ -282,12 +317,6 @@ export function openSettings(tab?: string): void {
 
   const sideNote = h("p", { class: "settings-hint" }, "These controls shape the side panel ON THE COLLECTIONS PAGE ONLY, where carousels slide beneath it: Panel opacity sets how solid its smoke is there (0% clear glass, 100% nearly solid) & Panel blur sets how strongly photos, videos & text passing under it defocus. Everywhere else the panel simply follows the Glass sliders. Content is SUPPOSED to blur under this panel on Collections; the no-blur rule protects content from the window fade only.");
 
-  const oledCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
-  oledCheck.checked = prefs.amoled;
-  oledCheck.addEventListener("change", () => {
-    prefs.amoled = oledCheck.checked;
-    commit();
-  });
   const bgCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
   bgCheck.checked = prefs.background;
 
@@ -330,7 +359,7 @@ export function openSettings(tab?: string): void {
 
   const resetBtn = h("button", { class: "btn", type: "button" }, "Reset theme");
   resetBtn.addEventListener("click", () => {
-    Object.assign(prefs, { accent: DEFAULT_THEME.accent, amoled: false, background: true, vibrancy: true, vibTint: DEFAULT_THEME.vibTint, winFrost: DEFAULT_THEME.winFrost, winBlur: DEFAULT_THEME.winBlur, fade: 0, tileRadius: DEFAULT_THEME.tileRadius });
+    Object.assign(prefs, { accent: DEFAULT_THEME.accent, amoled: false, look: "", background: true, vibrancy: true, vibTint: DEFAULT_THEME.vibTint, winFrost: DEFAULT_THEME.winFrost, winBlur: DEFAULT_THEME.winBlur, fade: 0, tileRadius: DEFAULT_THEME.tileRadius });
     winFade.value = "0";
     winFadeVal.textContent = "0%";
     pushWindow();
@@ -362,7 +391,6 @@ export function openSettings(tab?: string): void {
     backgroundControl?.update(prefs.bg);
     Object.assign(prefs.glass, DEFAULT_THEME.glass);
     customInput.value = prefs.accent;
-    oledCheck.checked = false;
     bgCheck.checked = true;
     backgroundControl?.enable();
     sliderRows.forEach((row, index) => {
@@ -475,12 +503,15 @@ export function openSettings(tab?: string): void {
 
   const PANES: Array<{ key: string; label: string; icon: IconName; nodes: HTMLElement[] }> = [
     { key: "appearance", label: "Appearance", icon: "glass", nodes: [
+      h("p", { class: "settings-section" }, "Look"),
+      familyGrid,
+      h("p", { class: "look-title" }, "More looks"),
+      ownGrid,
       h("p", { class: "settings-section" }, "Interface size"),
       scaleBar,
       h("p", { class: "settings-hint" }, "Makes all of formDAM larger or smaller: pick a size or type one from 50 to 200%. View > Zoom In, Zoom Out and Actual Size, or Ctrl (Cmd on a Mac) with +, - and 0, do the same."),
       h("p", { class: "settings-section" }, "Accent color"),
       swatchRow,
-      h("label", { class: "field-check" }, oledCheck, "AMOLED Black (true black for OLED screens)"),
       h("p", { class: "settings-section" }, "Glass"),
       presetRow,
       ...sliderRows,
@@ -544,18 +575,30 @@ export function openSettings(tab?: string): void {
   const activate = (key: string) => {
     prefSet("settingsTab", key);
     for (const [k, el] of paneEls) el.classList.toggle("hidden", k !== key);
-    for (const [k, btn] of navBtns) btn.classList.toggle("active", k === key);
+    for (const [k, btn] of navBtns) {
+      btn.classList.toggle("active", k === key);
+      btn.setAttribute("aria-selected", String(k === key));
+      btn.tabIndex = k === key ? 0 : -1;
+    }
+    wire?.redraw();
   };
   for (const pane of PANES) {
     const el = h("div", { class: "settings-pane hidden" }, ...pane.nodes);
     paneEls.set(pane.key, el);
     paneHost.append(el);
-    const btn = h("button", { type: "button" }, iconEl(pane.icon), pane.label);
+    const btn = h("button", { type: "button", role: "tab", title: pane.label }, iconEl(pane.icon), h("span", { class: "tab-name" }, pane.label));
     btn.addEventListener("click", () => activate(pane.key));
     navBtns.set(pane.key, btn);
     nav.append(btn);
   }
-  modal.body.append(h("div", { class: "settings-shell" }, nav, paneHost));
+  modal.body.append(h("div", { class: "settings-shell" }, paneHost));
+  const panel = modal.root.querySelector<HTMLElement>(".modal")!;
+  panel.querySelector(".modal-head")!.prepend(iconEl("gear"));
+  wire = wireSettings(panel, nav, modal.close);
   const savedTab = tab ?? prefGet<string | null>("settingsTab", null);
   activate(paneEls.has(savedTab ?? "") ? (savedTab as string) : "appearance");
+  openNow = { close: modal.close, activate };
+  sayOpen(true);
+  wire.opened();
+  panel.querySelector<HTMLElement>(".modal-head .icon-btn")?.focus();
 }
