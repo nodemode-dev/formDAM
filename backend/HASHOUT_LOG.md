@@ -5,6 +5,8 @@ current: v1.36.0 · 2026-12-21
 - kind: fix
 - logged: v1.36.0 · 2026-12-21
 
+**The pipe from the window (2026-12-21).** `main` calls `own_stdin()` right after `no_wmi()`. It moves stdin to a private descriptor and gives 0 the null device before anything loads. On Windows the C runtime locks descriptor 0 while a read waits; NumPy's OpenBLAS (its Fortran runtime looks at stdin as it loads), or a program that inherits the pipe, then waits for ever. This, not WMI, is what stopped FormWav 2.48.5: no report has shown the WMI hang described below, so that part is a precaution. GFORTRAN_STDIN_UNIT=-1 is set with `os.putenv`, so programs given a copy of `os.environ` do not get it. Checked on Linux with a shim that adds Windows' lock; not run on Windows.
+
 Python 3.12's platform module asks WMI on Windows with no time limit. `host_triple` called `platform.machine()` on the import path, so a PC whose WMI never answers held the engine before it served, until the shell's 90 seconds ran out. `main` now turns that question off first, and `host_triple` reads the processor from the environment on Windows, which also covers a run from source through uvicorn. `watch_start` logs the line a start hangs on after 30 seconds. Only `no_wmi` and `watch_start` are used: formDAM has no MCP server, so `prepare` and the MCP words stay out. The Windows engine was already one folder in the bundle's resources, so its packaging did not change. CI takes packages from the fastest measured mirror (formcompiler's linux-packages) and caches pip in the window job. Not checked: a Windows PC.
 
 ### app/key_index.py, app/services/keys.py, app/services/providers.py key_views · which keys are saved, without opening the keychain

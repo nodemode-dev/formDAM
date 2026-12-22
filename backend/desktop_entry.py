@@ -116,6 +116,7 @@ def _open_log():
 
 def main() -> int:
     engine_start.no_wmi()
+    engine_start.own_stdin()
     if "--selfcheck" in sys.argv:
         return selfcheck()
     if len(sys.argv) > 1 and sys.argv[1] == "--share":
