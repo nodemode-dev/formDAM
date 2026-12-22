@@ -14,7 +14,7 @@ Python 3.12's platform module asks WMI on Windows with no time limit. `host_trip
 - kind: fix
 - logged: v1.36.0 · 2026-12-21
 
-The providers page read every key to show four characters, so opening it could make macOS ask for the keychain password. `keys.json` (0600, beside the library choice) now holds the names and last four characters, never a key, and a key is read once a session when a request uses it. The first question in a run lists the keys 1.35 saved, whatever was saved first since; opening the page asks again if the store refused. No key moves. Checked with an older key and a new one saved first, on the sealed file; not with a real keychain.
+The providers page read every key to show four characters, so opening it could make macOS ask for the keychain password. `keys.json` (0600, beside the library choice) now holds the names and last four characters, never a key, and a key is read once a session when a request uses it. The first question in a run lists the keys 1.35 saved, whatever was saved first since; opening the page asks again if the store refused. No key moves. `_write` makes the config folder itself: with a password store nothing else has made it on a new install, and the first key was refused. Checked with an older key and a new one saved first, on the sealed file and on a stand-in password store, also with no folder there; not with a real keychain.
 
 ### app/ffmpeg_record.py · the record names ffmpeg-7.1.5-3, with the Android build
 - refers-to: ffmpeg_record RELEASE, FILES["aarch64-linux-android"]; THIRD-PARTY-NOTICES.txt (binary: ffmpeg); setup/android_binaries.py

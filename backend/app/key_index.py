@@ -27,6 +27,7 @@ def _read() -> dict:
 
 
 def _write(d: dict) -> None:
+    _path().parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(dir=_path().parent, prefix=".keys-", suffix=".tmp")
     try:
         os.chmod(temp, 0o600)
