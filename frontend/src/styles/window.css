@@ -1,0 +1,45 @@
+/* The title bar menus' letters, the Settings window's rail and line, and the side panel's seam. */
+.shows-letters .chrome-menu[data-letter]::first-letter { text-decoration: underline; }
+.chrome-menu:focus-visible, .ctx-item:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+
+.settings-wired { position: relative; margin-left: 216px; max-width: calc(100vw - 264px); }
+.settings-wired > .modal-head { cursor: grab; touch-action: none; user-select: none; padding-bottom: var(--space-3); border-bottom: 1px solid var(--glass-border); }
+.settings-wired > .modal-head:active { cursor: grabbing; }
+.settings-wired > .modal-head > .icon { --icon-size: 16px; color: var(--text-muted); }
+.settings-wired > .settings-nav { position: absolute; top: 0; right: calc(100% + 28px); display: flex; flex-direction: column; gap: var(--space-2); box-sizing: border-box; width: 188px; max-height: 100%; padding: var(--space-2); border-radius: 16px; }
+.settings-wired > .settings-nav.folded { width: 58px; }
+.settings-tabs { display: flex; flex-direction: column; gap: 3px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.settings-tabs button { flex: none; min-height: 36px; }
+.tab-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-nav.folded .tab-name { display: none; }
+.settings-nav.folded button, .settings-nav .settings-fold { justify-content: center; }
+.settings-nav.folded .settings-fold .icon { transform: rotate(180deg); }
+.settings-wire { position: absolute; left: 0; top: 0; z-index: var(--z-base); width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.settings-wire path { fill: none; stroke: var(--text-faint); stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; }
+.settings-wire path:first-child { stroke: rgba(0, 0, 0, 0.3); stroke-width: 5px; transform: translateY(3px); }
+.settings-port { position: absolute; left: -7px; top: -7px; z-index: var(--z-content); box-sizing: border-box; width: 14px; height: 14px; border: 2px solid var(--text-faint); border-radius: 50%; background: var(--bg-elev); pointer-events: none; }
+.settings-port::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--text-faint); }
+
+.side-seam { position: fixed; top: var(--chrome-h); bottom: 0; left: calc(var(--sidebar-w) - 3px); z-index: var(--z-sidebar); width: 6px; cursor: col-resize; touch-action: none; }
+.side-seam::after { content: ""; position: absolute; inset: 0 2px; background: transparent; transition: background var(--dur) var(--ease); }
+.side-seam:hover::after, .side-seam:focus-visible::after, .side-seam.dragging::after { background: var(--accent); }
+.side-seam:focus-visible { outline: none; }
+.side-hide, .side-show { position: fixed; top: 50%; z-index: var(--z-sidebar); display: flex; align-items: center; justify-content: center; width: 14px; height: 56px; margin-top: -28px; padding: 0; border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 8px 8px 0; background: var(--bg-elev); color: var(--text-muted); }
+.side-hide { left: var(--sidebar-w); }
+.side-show { left: 0; display: none; }
+.side-hide:hover, .side-show:hover { color: var(--accent); }
+.side-hide .icon, .side-show .icon { --icon-size: 12px; }
+.side-show .icon { transform: scaleX(-1); }
+.side-hidden .sidebar, .side-hidden .side-seam, .side-hidden .side-hide { display: none; }
+.side-hidden .side-show { display: flex; }
+
+@media (max-width: 900px) {
+  .settings-wired { margin-left: 86px; max-width: calc(100vw - 134px); }
+  .settings-wired > .settings-nav { width: 58px; }
+  .settings-wired .tab-name, .settings-wired .settings-fold { display: none; }
+  .settings-wired .settings-nav button { justify-content: center; }
+}
+html[data-form="phone"] .settings-wired { margin-left: 0; max-width: calc(100vw - 16px); }
+html[data-form="phone"] .settings-wired > .settings-nav { position: static; order: -1; width: auto; max-height: none; }
+html[data-form="phone"] .settings-tabs { flex-direction: row; overflow-x: auto; }
+html[data-form="phone"] :is(.settings-wire, .settings-port, .settings-fold, .side-seam, .side-hide, .side-show) { display: none; }

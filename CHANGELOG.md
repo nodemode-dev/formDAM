@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.36.0
+
+formDAM gets the family's looks and menus, a Settings window you can move, and a safer start on Windows.
+
+### New
+- 26 looks, the same ones every form app has, in Settings > Appearance. Six are light. formDAM's own glass stays the default and is listed under More looks, with a true black version for those who had AMOLED Black on.
+- Settings has its sections in a rail beside the window, joined by a line. Move the window by its head, fold the rail to icons, and go through it with the arrow keys. formDAM remembers all three.
+- The side panel can be made wider or narrower and hidden with the tab on its edge.
+- Menus work from the keyboard on Windows and Linux: Alt or F10 to reach them, Alt and a letter to open one, then the arrow keys, or type the start of a name. The right-click menus take the same keys.
+
+### Changed
+- The opening screen shows a progress bar, as in the other form apps, and Settings has the family's gear.
+- Settings > Providers says which keys are saved without opening your computer's password store, so opening it never asks for a password.
+
+### Fixed
+- Windows: two ways a start could hang are closed. The engine no longer asks a Windows service (WMI) that may never answer, and nothing it loads or starts can wait on the pipe to its window, which stopped FormWav on one PC. Neither was reported for formDAM. A start that takes too long now says where in the engine's log.
+
 ## 1.35.1
 
 A small fix release.

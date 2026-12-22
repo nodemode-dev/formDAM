@@ -1,0 +1,31 @@
+/* What a family look changes beyond colour names: the light ones, the picker, and full-screen views, which stay dark
+   under photos in every look. */
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.look-card { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 1px solid var(--glass-border); border-radius: 9px; background: var(--glass-bg-2); color: var(--text-muted); font-size: 12px; text-align: left; }
+.look-card span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-card i { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid transparent; }
+.look-card:hover { background: var(--glass-hover); color: var(--text); }
+.look-card[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+.look-title { margin: 8px 0 0; font-size: 12px; color: var(--text-faint); }
+
+html:is(.look-light, .look-dark) { --pop-solid: 96%; }
+.ctx-menu { --pop-solid: 92%; }
+html.look-light {
+  color-scheme: light;
+  --glass-shadow: 0 18px 44px rgba(40, 34, 24, 0.2), 0 2px 8px rgba(40, 34, 24, 0.12);
+  --danger: #b3341d;
+}
+html.look-light .pop-surface { border-color: var(--border); }
+html.look-light .day-head h3, html.look-light .day-head .day-count { text-shadow: none; }
+html.look-light .toast-error { color: var(--danger); }
+html.look-light :is(select, option) { background: var(--bg-elev); color: var(--text); }
+html.look-light .modal-backdrop { background: rgba(40, 38, 32, 0.4); }
+html:is(.look-light, .look-dark) :is(.viewer, .editor, .slideshow, .compare) {
+  color-scheme: dark;
+  --text: #f6f3f1; --text-muted: #b4a69c; --text-faint: #8f857d;
+  --border: rgba(255, 255, 255, 0.08); --border-strong: rgba(255, 255, 255, 0.14);
+  --glass-bg: rgba(27, 22, 17, 0.62); --glass-bg-2: rgba(255, 255, 255, 0.055); --glass-hover: rgba(255, 255, 255, 0.1); --glass-border: rgba(255, 255, 255, 0.085);
+  --pop-bg: #16130e; --bg: #0a0603; --bg-elev: #130f0d;
+  --accent: var(--accent-own); --accent-contrast: #0a0c12;
+  color: var(--text);
+}

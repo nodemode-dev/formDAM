@@ -1,5 +1,21 @@
 # backend HASHOUT_LOG · formDAM
-current: v1.27.2 · 2026-10-22
+current: v1.36.0 · 2026-12-21
+### engine_start.py, desktop_entry.py main, _serve, app/ffmpeg_fetch.py host_triple, .github/workflows/ci.yml · a start that never asks WMI
+- refers-to: engine_start (new, the family's shared file) no_wmi, watch_start; desktop_entry main, _serve; ffmpeg_fetch host_triple, reached by `ffmpeg_fetch.start()` while app.main is imported
+- kind: fix
+- logged: v1.36.0 · 2026-12-21
+
+**The pipe from the window (2026-12-21).** `main` calls `own_stdin()` right after `no_wmi()`. It moves stdin to a private descriptor and gives 0 the null device before anything loads. On Windows the C runtime locks descriptor 0 while a read waits; NumPy's OpenBLAS (its Fortran runtime looks at stdin as it loads), or a program that inherits the pipe, then waits for ever. This, not WMI, is what stopped FormWav 2.48.5: no report has shown the WMI hang described below, so that part is a precaution. GFORTRAN_STDIN_UNIT=-1 is set with `os.putenv`, so programs given a copy of `os.environ` do not get it. Checked on Linux with a shim that adds Windows' lock; not run on Windows.
+
+Python 3.12's platform module asks WMI on Windows with no time limit. `host_triple` called `platform.machine()` on the import path, so a PC whose WMI never answers held the engine before it served, until the shell's 90 seconds ran out. `main` now turns that question off first, and `host_triple` reads the processor from the environment on Windows, which also covers a run from source through uvicorn. `watch_start` logs the line a start hangs on after 30 seconds. Only `no_wmi` and `watch_start` are used: formDAM has no MCP server, so `prepare` and the MCP words stay out. The Windows engine was already one folder in the bundle's resources, so its packaging did not change. CI takes packages from the fastest measured mirror (formcompiler's linux-packages) and caches pip in the window job. Not checked: a Windows PC.
+
+### app/key_index.py, app/services/keys.py, app/services/providers.py key_views · which keys are saved, without opening the keychain
+- refers-to: key_index (new, the family's file, its folder is libraries.config_dir()); keys get, put, saved, look_again; providers key_views
+- kind: fix
+- logged: v1.36.0 · 2026-12-21
+
+The providers page read every key to show four characters, so opening it could make macOS ask for the keychain password. `keys.json` (0600, beside the library choice) now holds the names and last four characters, never a key, and a key is read once a session when a request uses it. The first question in a run lists the keys 1.35 saved, whatever was saved first since; opening the page asks again if the store refused. No key moves. `_write` makes the config folder itself: with a password store nothing else has made it on a new install, and the first key was refused. Checked with an older key and a new one saved first, on the sealed file and on a stand-in password store, also with no folder there; not with a real keychain.
+
 ### app/ffmpeg_record.py · the record names ffmpeg-7.1.5-3, with the Android build
 - refers-to: ffmpeg_record RELEASE, FILES["aarch64-linux-android"]; THIRD-PARTY-NOTICES.txt (binary: ffmpeg); setup/android_binaries.py
 - kind: fix

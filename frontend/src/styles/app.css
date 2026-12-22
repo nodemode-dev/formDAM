@@ -602,7 +602,7 @@ html.route-collections .content > .view { transform: translateZ(0); }
 .film-strip-wrap.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
 
 .pop-surface {
-  background: color-mix(in srgb, #16130e 64%, transparent);
+  background: color-mix(in srgb, var(--pop-bg, #16130e) var(--pop-solid, 64%), transparent);
   backdrop-filter: blur(max(26px, var(--glass-blur, 22px))) saturate(var(--glass-saturate, 175%)) brightness(var(--glass-brightness, 1));
   -webkit-backdrop-filter: blur(max(26px, var(--glass-blur, 22px))) saturate(var(--glass-saturate, 175%)) brightness(var(--glass-brightness, 1));
   border: 1px solid rgba(255, 255, 255, 0.11);
@@ -641,12 +641,11 @@ html.vibrancy #app { background: var(--vib-body, rgba(10,6,3,0.46)); }
 .tile { transition: transform 240ms var(--ease); }
 
 .settings-shell { display: flex; gap: 0; min-height: 380px; }
-.settings-nav { width: 184px; flex: none; display: flex; flex-direction: column; gap: 3px; padding: 2px 16px 2px 0; border-right: 1px solid var(--glass-border); }
 .settings-nav button { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 9px; font-size: 13px; color: var(--text-muted); text-align: left; }
 .settings-nav button .icon { --icon-size: 15px; }
 .settings-nav button:hover { background: var(--accent-soft); }
 .settings-nav button.active { background: var(--accent-soft); color: var(--accent); }
-.settings-pane { flex: 1; min-width: 0; padding: 2px 6px 10px 22px; overflow-y: auto; max-height: 62vh; }
+.settings-pane { flex: 1; min-width: 0; padding: 2px 6px 10px 2px; overflow-y: auto; max-height: 62vh; }
 .settings-pane.hidden { display: none; }
 
 .settings-pane .field-check { margin: 13px 0; gap: 10px; line-height: 1.45; max-width: 560px; align-items: flex-start; }
