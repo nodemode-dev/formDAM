@@ -1,5 +1,11 @@
 # formDAM build notes
 
+## v1.36.0 (2026-12-21) · the family's looks, menus and Settings, and a Windows start that cannot wait on WMI
+
+Added: the 26 shared looks beside formDAM's own glass; the Settings rail and line; a side panel that resizes and hides; menu keys; the family's splash and gear. Fixed: the engine's WMI question on Windows; the providers page no longer opens the keychain. The reasons are in `frontend/HASHOUT_LOG.md` and `backend/HASHOUT_LOG.md`.
+
+Built and checked here, on Linux: `npm run build`, `npm test`, the backend suite, `setup/notices.py --check`, `actionlint`, and the built window in Chrome. Not checked: Windows, macOS, Android, any packaged app, and photos in the light looks. No Rust source changed.
+
 ## v1.35.0 (2026-12-15) · Android, providers and the Assistant, the agent dock, and formDAM's own titlebar
 
 FormAI suite sprint (Android group B, FormSlot not bundled). Added: formDAM for Android (`android/`, `setup/build_android`, `backend/formdam_android.py`), FormPDF's Kotlin and Chaquopy shell with application id `ai.nodemode.dam`, minSdk 34, arm64-v8a, photos, videos and audio shared in from `content:` addresses (4 GB cap), downloads through the save sheet, FFmpeg from formai-binaries carried in `jniLibs` (every library under its own name), the shared `SecretKey.kt`, `Termux.kt` and `EngineProvider.kt` with only the package line changed, and a plain "Not available on Android" for face and pet recognition, Clean Up, visual search and Look Up, camera RAW, HEIC, PDF page pictures, SVG and text in photos, whose packages have no Android build. Settings > Providers with the nine presets and your own, keys in the family's shared key store (`backend/app/form_secrets.py`, keyring 25.7.0 now required), and Window > Assistant, off by default, which runs only formDAM's own menu commands. Window > Agents with Claude Code, Codex, OpenCode, Grok Build, Cursor, Antigravity and Ollama, started in a terminal on the library folder, and on Android the agents Termux has. One command list feeds the menus, shortcuts, the Assistant and the macOS menu bar; Linux and Windows draw formDAM's own titlebar with the menus inside it, Linux can keep the desktop's titlebar instead (read before the window is built), and macOS keeps every menu in the global menu bar. Two skills in `.claude/skills`.
