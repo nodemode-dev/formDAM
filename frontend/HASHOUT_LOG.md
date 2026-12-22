@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
 current: v1.36.0 · 2026-12-21
+### package-lock.json · parse5 8.1.1
+- refers-to: package-lock.json node_modules/parse5, node_modules/entities
+- kind: fix
+- logged: v1.36.0 · 2026-12-22
+
+GHSA-wp8c-jm64-5g84 (high): parse5 7.0.0 to 8.1.0 can be stopped by a crafted page, and `npm audit` fails CI on the locked 8.0.1. parse5 moves to 8.1.1 and the entities it needs to 9.0.0. Only jsdom uses them, for the tests; neither ships in the app.
+
 ### engine/family-looks.ts, engine/theme.ts, styles/looks.css, ui/components/settings.ts · the family's 26 looks beside formDAM's glass
 - refers-to: family-looks.ts (new) FAMILY_LOOKS, lookVars, readable, inkOn; theme.ts ThemePrefs.look, applyTheme; looks.css (new); app.css .pop-surface --pop-bg, --pop-solid; settings.ts lookCard, familyGrid, ownGrid (replaces oledCheck)
 - kind: feature
