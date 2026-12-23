@@ -2,7 +2,7 @@
 
 formDAM is the Form family's local-first photo library and asset manager. It keeps a SQLite catalog of photos, video, audio, documents and design files in a library folder you choose; finds them by text, date, place, people and visual search with on-device models; edits photos non-destructively; and keeps hidden, deleted and private items encrypted in a vault. Nothing leaves the machine unless you send it. A Python engine owns the catalog and the files; a vanilla TypeScript window shows and changes it. It runs in a browser against its local engine, as a Tauri desktop app, and as an Android app. Scripts and agents reach it through its loopback REST API once Automation Access is on; it has no MCP server of its own.
 
-**Current version:** v1.36.0 · **Stack:** Python and FastAPI with SQLite (engine), vanilla TypeScript and Vite (window), Rust and Tauri 2 (desktop shell), Kotlin and Chaquopy (Android shell) · **Platforms:** macOS, Windows, Linux, Android, web (local browser)
+**Current version:** v1.36.1 · **Stack:** Python and FastAPI with SQLite (engine), vanilla TypeScript and Vite (window), Rust and Tauri 2 (desktop shell), Kotlin and Chaquopy (Android shell) · **Platforms:** macOS, Windows, Linux, Android, web (local browser)
 
 ## Status at a glance
 
