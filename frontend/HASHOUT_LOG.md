@@ -1,5 +1,12 @@
 # frontend HASHOUT_LOG · formDAM
-current: v1.36.0 · 2026-12-21
+current: v1.36.1 · 2026-12-23
+### ui/browser-menu.ts, main.ts, ui/components/outputs.ts, public/splash.html · right-click never opens the browser's menu
+- refers-to: browser-menu.ts (new) keepsBrowserMenu, hideBrowserMenu; main.ts the call before openSession (replaces the contextmenu listener); outputs.ts pdfModal frame load; splash.html script
+- kind: fix
+- logged: v1.36.1 · 2026-12-23
+
+The window is a web page, so a right-click could still open Back, Refresh, Save as and Print. main.ts had its own rule, but `closest("input")` also kept that menu on sliders, checkboxes and colour swatches, and it was only added after the session had opened. The shared module, the same file in every form app, keeps the menu only where text is typed, for Cut, Copy and Paste. Its `.xterm` part is for the apps with a terminal: xterm moves its text box under the pointer, so the menu there is Cut, Copy, Paste; formDAM has none. It listens on the document in the bubble phase, so formDAM's own menus run first. Android is skipped: a long press selects text there and no browser menu exists. A frame is a page of its own, so the PDF preview gets the listener on every load, where the web view lets the window reach it. The splash has no script of ours to import the module, so it carries one line.
+
 ### package-lock.json · parse5 8.1.1
 - refers-to: package-lock.json node_modules/parse5, node_modules/entities
 - kind: fix
