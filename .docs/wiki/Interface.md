@@ -13,6 +13,7 @@ The window is vanilla TypeScript and Vite in `frontend/src/`, with inline `curre
 | `frontend/src/ui/chrome.ts` | The titlebar and menu row on Linux, Windows and Android; nothing drawn on macOS |
 | `frontend/src/ui/components/` | The panes: `sidebar.ts`, `library.ts`, `grid.ts`, `viewer.ts`, `infopanel.ts`, `editor.ts`, `albums.ts`, `people.ts`, `places.ts`, `map.ts`, `search.ts`, `find.ts`, `organize.ts`, `importer.ts`, `outputs.ts`, `sharing.ts`, `packages.ts`, `trash.ts`, `hidden.ts`, `dedup.ts`, `settings.ts`, `privacy.ts`, `providers.ts`, `assistant.ts`, `agents.ts` and the rest |
 | `frontend/src/ui/contextmenu.ts`, `frontend/src/ui/modal.ts`, `frontend/src/ui/prompt.ts`, `frontend/src/ui/toast.ts` | Right-click menus (at most three quarters of the window tall, with a more-below hint), dialogs, prompts, notices |
+| `frontend/src/ui/browser-menu.ts` | Hides the browser's own right-click menu everywhere but in text fields |
 | `frontend/src/ui/ui-scale.ts`, `frontend/src/engine/scalehost.ts` | Interface size, 50 to 200%, kept by the app and applied before the library paints |
 | `frontend/src/theme/` | `tokens.css`, the Glass look (`glass.css`), AMOLED Black (`amoled.css`), the animated background and the icon set |
 | `frontend/src/ui/android-window.ts`, `frontend/src/styles/android.css`, `frontend/src/engine/android.ts` | The window on Android: form factor, the touch-sized menu row, the Termux bridge |

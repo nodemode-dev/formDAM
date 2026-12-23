@@ -20,6 +20,7 @@ import { initPrefs, prefGet } from "./engine/prefstore.js";
 import { loadDesktopEntry, setDesktopEntry } from "./engine/desktopentry.js";
 import { scaleHost, shellScale } from "./engine/scalehost.js";
 import { bootScale, syncScale, useScaleBridge, zoomIn, zoomOut, zoomReset } from "./ui/ui-scale.js";
+import { hideBrowserMenu } from "./ui/browser-menu.js";
 import { toast } from "./ui/toast.js";
 import { openSession, showLockout } from "./engine/session.js";
 import { applyTheme, loadTheme } from "./engine/theme.js";
@@ -42,6 +43,7 @@ import { mountSidebar } from "./ui/components/sidebar.js";
 import { mountTrashPage } from "./ui/components/trash.js";
 import { mountViewer } from "./ui/components/viewer.js";
 
+hideBrowserMenu();
 if (!(await openSession())) {
   showLockout(document.getElementById("app") as HTMLElement);
   await new Promise<never>(() => undefined);
@@ -192,12 +194,6 @@ mountAndroid();
 
 window.addEventListener("dragover", (event) => event.preventDefault());
 window.addEventListener("drop", (event) => event.preventDefault());
-
-document.addEventListener("contextmenu", (event) => {
-  const target = event.target as HTMLElement;
-  if (target.closest("input, textarea, [contenteditable=\"true\"]")) return;
-  event.preventDefault();
-});
 
 const app = document.getElementById("app")!;
 const content = h("main", { class: "content" });

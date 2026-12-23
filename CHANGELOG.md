@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.36.1
+
+A small fix release.
+
+### Fixed
+- Right-clicking the window no longer opens the browser's menu (Back, Refresh, Save as, Print). It still opened on sliders, checkboxes and colour swatches, and on the opening screen. Text fields keep Cut, Copy and Paste, and formDAM's own right-click menus work as before.
+
 ## 1.36.0
 
 formDAM gets the family's looks and menus, a Settings window you can move, and a safer start on Windows.

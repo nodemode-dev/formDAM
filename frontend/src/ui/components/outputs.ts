@@ -2,6 +2,7 @@ import { api } from "../../engine/api.js";
 import { countFmt } from "../../engine/format.js";
 import { patchMedia, pollJob, state } from "../../engine/store.js";
 import type { Media } from "../../engine/types.js";
+import { hideBrowserMenu } from "../browser-menu.js";
 import { type CtxEntry, openContextMenu } from "../contextmenu.js";
 import { h } from "../dom.js";
 import { iconEl } from "../icons.js";
@@ -197,6 +198,10 @@ export function exportFlow(ids: number[]): void {
 function pdfModal(title: string, path: string, ids: number[], options: Record<string, unknown>, controls: HTMLElement[], read: () => Record<string, unknown>): void {
   const modal = openModal(title, 760);
   const frame = h("iframe", { class: "pdf-frame", title }) as HTMLIFrameElement;
+  frame.addEventListener("load", () => {
+    const page = frame.contentDocument;
+    if (page) hideBrowserMenu(page);
+  });
   const save = h("a", { class: "btn", download: `${title.toLowerCase().replace(/\s+/g, "-")}.pdf` }, iconEl("download"), "Save PDF");
   const print = h("button", { class: "btn primary", type: "button" }, iconEl("printer"), "Print...");
   let url = "";

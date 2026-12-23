@@ -1,5 +1,11 @@
 # formDAM build notes
 
+## v1.36.1 (2026-12-23) · right-click never opens the browser's menu
+
+Fixed: the browser's menu still opened on sliders, checkboxes, colour swatches and the splash. The reasons are in `frontend/HASHOUT_LOG.md`.
+
+Built and checked here, on Linux: `npm run build`, `npm test`, and the built window in Chrome with its engine: the library, every Settings pane, a photo's own menu and the splash. Not checked: Windows, macOS, Android, any packaged app, and the menu the web view's own PDF viewer draws in the Contact Sheet and Print previews. No Rust source changed.
+
 ## v1.36.0 (2026-12-21) · the family's looks, menus and Settings, and a Windows start that cannot wait on WMI
 
 Added: the 26 shared looks beside formDAM's own glass; the Settings rail and line; a side panel that resizes and hides; menu keys; the family's splash and gear. Fixed: the engine's WMI question on Windows; the providers page no longer opens the keychain. The reasons are in `frontend/HASHOUT_LOG.md` and `backend/HASHOUT_LOG.md`.
