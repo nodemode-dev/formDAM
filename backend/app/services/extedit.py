@@ -15,6 +15,7 @@ MAX_MISSES = 3
 KEEP = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".heic", ".heif", ".webp"}
 
 _lock = threading.Lock()
+_adopting = threading.Lock()
 _sessions: Dict[int, Dict[str, Any]] = {}
 _thread: Optional[threading.Thread] = None
 
@@ -71,11 +72,12 @@ def _working_copy(row) -> str:
 
 
 def start(media_id: int, app: Optional[str], store: Callable[[int, Dict[str, Any]], Any]) -> Dict[str, Any]:
+    root = library_root()
     row = q1("SELECT * FROM media WHERE id=?", (media_id,))
     work = _working_copy(row)
     st = os.stat(work)
     with _lock:
-        _sessions[media_id] = {"work": work, "app": app or "", "name": row["name"], "mtime": st.st_mtime, "size": st.st_size,
+        _sessions[media_id] = {"root": root, "work": work,"app": app or "", "name": row["name"], "mtime": st.st_mtime, "size": st.st_size,
                                "pending": None, "started": time.time(), "adopted": 0, "store": store}
     if not filesvc.open_with(work, app):
         with _lock:
@@ -103,6 +105,16 @@ def stop(media_id: int) -> None:
             pass
 
 
+def stop_all() -> int:
+    # waits for an adoption in flight, so it lands before the library changes
+    with _adopting:
+        with _lock:
+            ids = list(_sessions)
+        for media_id in ids:
+            stop(media_id)
+    return len(ids)
+
+
 def _adopt(media_id: int, s: Dict[str, Any]) -> None:
     name = os.path.basename(s["work"])
     probe = decode.open_image(s["work"], name, max_long=256)
@@ -127,6 +139,9 @@ def _tick() -> None:
     with _lock:
         items = list(_sessions.items())
     for media_id, s in items:
+        if s["root"] != library_root():
+            stop(media_id)
+            continue
         try:
             st = os.stat(s["work"])
         except OSError:
@@ -145,10 +160,13 @@ def _tick() -> None:
             s["pending"] = sig
             continue
         s["mtime"], s["size"], s["pending"] = st.st_mtime, st.st_size, None
-        try:
-            _adopt(media_id, s)
-        except Exception:
-            pass
+        with _adopting:
+            if _sessions.get(media_id) is not s or s["root"] != library_root():
+                continue
+            try:
+                _adopt(media_id, s)
+            except Exception:
+                pass
 
 
 def _loop() -> None:

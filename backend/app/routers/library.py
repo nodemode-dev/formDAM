@@ -78,6 +78,11 @@ def switch_library(body: SwitchIn):
     os.makedirs(path, exist_ok=True)
     from .. import vaultcrypt
 
+    ended = 0
+    if os.path.realpath(path) != os.path.realpath(library_root()):
+        from ..services import extedit
+
+        ended = extedit.stop_all()
     vaultcrypt.stop()
     from ..services import assetwork
     assetwork.stop()
@@ -96,7 +101,7 @@ def switch_library(body: SwitchIn):
             kick()
         except Exception:
             pass
-    return library_info()
+    return {**library_info(), "edits_ended": ended}
 
 
 @router.post("/library/forget")
