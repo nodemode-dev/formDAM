@@ -15,7 +15,7 @@ from . import libraryfs
 CHANNELS = ("personal", "shared")
 ROOT = "DAM Sync"
 INTERVAL_S = 60
-SHARED_MAX = 2**31 - 1
+SHARED_MAX = 2**30
 FIELDS = ("favorite", "rating", "label", "rejected", "title", "caption", "alt_text", "edit_json", "hidden", "trashed_ts",
           "created_ts", "lat", "lon", "location_hidden", "shared_lib", "trim_in", "trim_out")
 SYNCABLE = "m.private=0 AND m.live_of IS NULL"
@@ -27,6 +27,14 @@ _lock = threading.Lock()
 _thread: Optional[threading.Thread] = None
 _wake = threading.Event()
 _status: Dict[str, Dict[str, Any]] = {c: {} for c in CHANNELS}
+
+
+def _too_large_shas() -> set:
+    return set(filter(None, (setting_get("sync_too_large") or "").split(",")))
+
+
+def too_large() -> int:
+    return sum(1 for sha in _too_large_shas() if q1("SELECT 1 AS x FROM media WHERE sha256=?", (sha,)) is None)
 
 
 def device_id() -> str:
@@ -326,7 +334,8 @@ def _apply_media(channel: str, base: str, rec: Dict[str, Any]) -> bool:
         if src is None:
             return True
         if not os.path.isfile(src) and channel == "shared" and int(rec.get("size") or 0) > SHARED_MAX:
-            print(f"sync: {rec.get('name')} is 2 GiB or larger and cannot travel through the Shared Library yet; skipped", flush=True)
+            print(f"sync: {rec.get('name')} is over 1 GiB and cannot travel through the Shared Library yet; skipped", flush=True)
+            setting_set("sync_too_large", ",".join(sorted(_too_large_shas() | {rec["sha"]})))
             return True
         if not os.path.isfile(src):
             return False

@@ -334,6 +334,8 @@ def fetch(state: Dict[str, Any]) -> Dict[str, int]:
 
 
 def _fetch_objects(peer: Dict[str, Any], base: str, data: bytes) -> int:
+    from .syncsvc import SHARED_MAX
+
     got = 0
     for line in data.decode("utf-8", "ignore").splitlines():
         try:
@@ -342,10 +344,12 @@ def _fetch_objects(peer: Dict[str, Any], base: str, data: bytes) -> int:
             continue
         if not isinstance(rec, dict) or rec.get("op") != "media":
             continue
-        wanted = [(rec.get("sha"), rec.get("name"))]
+        wanted = [(rec.get("sha"), rec.get("name"), rec.get("size"))]
         if isinstance(rec.get("live"), dict):
-            wanted.append((rec["live"].get("sha"), rec["live"].get("name")))
-        for sha, name in wanted:
+            wanted.append((rec["live"].get("sha"), rec["live"].get("name"), rec["live"].get("size")))
+        for sha, name, size in wanted:
+            if isinstance(size, int) and size > SHARED_MAX:
+                continue
             ext = os.path.splitext(str(name or ""))[1].lower()
             key = f"{str(sha or '').lower()}{ext}"
             if not SAFE_OBJ.match(key):
