@@ -222,11 +222,14 @@ export function renameFlow(ids: number[]): void {
   const custom = input("", "Text for {custom}");
   const preview = h("div", { class: "rename-preview" });
   let timer: number | undefined;
+  let asked = 0;
   const refresh = () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(async () => {
+      const turn = ++asked;
       const res = await api<{ plan: Array<{ id: number; old: string; new: string; ok: boolean; reason: string }> }>(
         "/media/rename/preview", { method: "POST", body: JSON.stringify({ ids, template: template.value, start: Number(start.value) || 1, custom: custom.value }) });
+      if (turn !== asked) return;
       patchList(preview, res.plan.slice(0, 8), (p) => String(p.id), (p) => h("div", { class: "rename-row" }, h("span", { class: "r-old" }, p.old), h("span", { class: "r-new" }, p.new)),
         (node, p) => {
           setText(node.lastElementChild as HTMLElement, p.ok ? p.new : `${p.new} (${p.reason})`);

@@ -35,7 +35,11 @@ def rename_plan(ids: List[int], template: str, start: int = 1, custom: str = "")
             entry.update(ok=False, reason="Hidden, deleted or private items keep their names")
         else:
             src = libraryfs.abs_path(row["rel_path"])
-            if os.path.normcase(os.path.join(os.path.dirname(src), new_name)) != os.path.normcase(src):
+            if os.path.normcase(os.path.join(os.path.dirname(src), new_name)) == os.path.normcase(src):
+                entry.update(new=row["name"], ok=False, reason="Unchanged")
+                taken.add(src)
+                src = None
+            else:
                 freed.add(os.path.normcase(src))
         items.append((entry, src))
     for entry, src in items:
@@ -71,7 +75,7 @@ def rename(ids: List[int], template: str, start: int = 1, custom: str = "") -> L
             if move is not None and id(move) in seen:
                 _park(move)
             for step in reversed(chain):
-                _apply(step)
+                _apply(step, _still_held(holders.get(os.path.normcase(step["dest"]))))
         finally:
             for step in chain:
                 if not step["done"] and step["at"] != step["src"]:
@@ -104,7 +108,7 @@ def _record(move: Dict[str, Any], path: str) -> None:
 
 def _park(move: Dict[str, Any]) -> None:
     # names that swap: one file steps aside under a hidden name until its target is free
-    temp = os.path.join(os.path.dirname(move["src"]), f".dam-rename-{uuid.uuid4().hex}")
+    temp = os.path.join(os.path.dirname(move["src"]), f".dam-rename-{uuid.uuid4().hex}{os.path.splitext(move['src'])[1]}")
     try:
         os.rename(move["src"], temp)
     except OSError:
@@ -122,7 +126,10 @@ def _park(move: Dict[str, Any]) -> None:
 
 def _restore(move: Dict[str, Any]) -> None:
     back = _unique(move["src"])
-    os.rename(move["at"], back)
+    try:
+        os.rename(move["at"], back)
+    except OSError:
+        return
     move["at"] = move["src"]
     _move_sidecar(move["side"], back)
     _record(move, back)
@@ -130,10 +137,15 @@ def _restore(move: Dict[str, Any]) -> None:
         move["entry"]["new"] = os.path.basename(back)
 
 
-def _apply(move: Dict[str, Any]) -> None:
+def _still_held(holder: Optional[Dict[str, Any]]) -> bool:
+    # an item whose file is missing keeps its name in the catalog, or two items would point at one file
+    return holder is not None and holder["at"] == holder["src"] and not (holder["done"] and holder["entry"]["ok"])
+
+
+def _apply(move: Dict[str, Any], held: bool) -> None:
     move["done"] = True
     entry, src, dest, parked = move["entry"], move["src"], move["dest"], move["at"] != move["src"]
-    reason = "Name taken" if os.path.exists(dest) else ""
+    reason = "Name taken" if held or os.path.exists(dest) else ""
     if not reason:
         try:
             os.rename(move["at"], dest)
