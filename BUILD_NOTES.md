@@ -1,5 +1,11 @@
 # formDAM build notes
 
+## v1.36.3 (2026-12-25) · Edit With, renaming, visual search, jobs that fail, and limits on what is kept and sent
+
+Fixed: Edit With gave up when a program replaced the file, and outlived a switch of library; a shifted sequence and names that were already right got "-1", and the Rename window's preview never answered; "Looks like" alone returned the whole library; a failed job read as finished and a lost poll left buttons disabled; an export kept its reasons to itself; Repair counted the same thumbnails every time; the Icon Composer step stopped the macOS build. Changed: the render cache is held to 2 GiB; originals over 1 GiB are not requested over the family network, and are counted; Duplicates has no Exact actions. The reasons are in `backend/HASHOUT_LOG.md` and `frontend/HASHOUT_LOG.md`.
+
+Built and checked here, on Linux: `npm run build`, `npm test`, `npm audit`, the backend suite, `setup/notices.py --check`, the window smoke tests, and the built window in Chrome with its engine: Duplicates, Rename with its preview, an export that refuses an item, Repair and a package with their polls cut off, and Edit With through a replaced file and a switch of library. The Icon Composer step ran with a stand-in for actool. Not checked: Windows, macOS, Android, any packaged app, two computers on a family network, and visual search with its model. No Rust source changed.
+
 ## v1.36.1 (2026-12-23) · right-click never opens the browser's menu
 
 Fixed: the browser's menu still opened on sliders, checkboxes, colour swatches and the splash. The reasons are in `frontend/HASHOUT_LOG.md`.

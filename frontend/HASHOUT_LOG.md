@@ -1,5 +1,33 @@
 # frontend HASHOUT_LOG · formDAM
-current: v1.36.1 · 2026-12-23
+current: v1.36.3 · 2026-12-25
+### engine/store.ts pollJob, ui/components/packages.ts waitJob · a job that fails says so, and a lost poll frees the controls
+- refers-to: store.ts pollJob; packages.ts waitJob; the callers in android-window, dedup, importer, libmanage, organize, outputs, people, search, sharing
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+Most callers never looked at the phase, so a failed job was announced as finished, and one failed request ended the poll without the handler that enables the button again. pollJob now shows the engine's reason itself, once, and callers only speak when the phase is `done`. A failed request is tried five more times and then ends as an error job, so every handler still runs. A job that ended because PDFs need flattening shows no error, because the offer that follows is its message. waitJob keeps its own loop, since the package dialogs show the error in place, with the same retries.
+
+### ui/components/outputs.ts showSkipped, runExport · an export says why items were left out
+- refers-to: outputs.ts showSkipped, runExport; types.ts JobState.failures; flatten.ts offerFlatten
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+The toast gave a number and the engine's reasons went nowhere. A dialog lists the first eight. PDFs that the flatten offer already names are left out of it.
+
+### ui/components/dedup.ts · no Exact actions on the Duplicates page
+- refers-to: dedup.ts mountDedupPage (Resolve all exact, Auto-resolve exact sets during scan and the All, Exact, Visual chips removed); ../backend/app/services/dedupsvc.py scan_job, resolve_all_exact and their routes unchanged; ../.docs/wiki/Manual-Organize-and-Search.md
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+The catalog holds one row for each content (hash and size), and import skips a second copy, so no scan can make an exact set. The other way out was to call files exact when only their pictures match; that would offer files for removal that are not the same byte for byte, under a word that promises they are. The page now says the copies look alike and are not the same file. With one kind of set left the filter chips had nothing to tell apart.
+
+### main.ts, ui/components/libmanage.ts switchTo · the ended hand-over is told where the switch lands
+- refers-to: main.ts "dam.editsEnded"; libmanage.ts switchTo; ../backend/HASHOUT_LOG.md extedit entry
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+Opening a library reloads the window, so the message is kept in sessionStorage and shown after the reload, at start, not on the Libraries page: a switch lands on the photos.
+
 ### ui/browser-menu.ts, main.ts, ui/components/outputs.ts, public/splash.html · right-click never opens the browser's menu
 - refers-to: browser-menu.ts (new) keepsBrowserMenu, hideBrowserMenu; main.ts the call before openSession (replaces the contextmenu listener); outputs.ts pdfModal frame load; splash.html script
 - kind: fix
