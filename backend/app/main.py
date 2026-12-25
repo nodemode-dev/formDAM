@@ -46,6 +46,7 @@ async def lifespan(app: FastAPI):
     housekeeping.register(discover.ensure_lookup)
     housekeeping.register(output.ensure_sidecars)
     housekeeping.register(curate.ensure_memories)
+    housekeeping.register(render.sweep_cache)
     output.start_autosave()
     housekeeping.start()
     browse.ensure_backfill()
