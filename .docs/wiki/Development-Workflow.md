@@ -8,7 +8,7 @@ How changes to formDAM are made, checked and merged. The branch model and the pu
 - **No comments in code.** The rationale goes to the folder's HASHOUT log, tests included.
 - **Surgical edits.** Hand-made, single-region edits; no scripted rewriting of tracked files.
 - **Zero flash.** Containers exist in their final layout before the first paint; lists are patched by key.
-- **Commits** have one author and committer, `nodemode-ai <mackin@nodemode.ai>`, with no `Co-Authored-By`, `Claude-Session` or other attribution line; `.claude/settings.json` keeps Claude Code's own attribution off. The owner signs them with `fpush`.
+- **Commits** of nodemode-ai's own work have one author and committer, `nodemode-ai <mackin@nodemode.ai>`, and the owner signs them with `fpush`. A contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased (`CONTRIBUTING.md`). No commit has a `Co-Authored-By`, `Claude-Session` or other attribution line; `.claude/settings.json` keeps Claude Code's own attribution off.
 - **Versions** are written vX.Y.Z with dots.
 - **Characters.** No emoji and no em dash in markdown; CI checks it.
 - **Names.** "Grok Build", never "Grok CLI". Other vendors' names only to name a file format or compatibility (`CLAUDE.md`, Trademarks).

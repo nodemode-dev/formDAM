@@ -6,7 +6,7 @@ formDAM builds nothing for release in its own repository. formcompiler (nodemode
 
 1. **The work** lands on main through pull requests, each merged with a merge commit, never squashed ([[Development-Workflow]]).
 2. **The release commit** is the last of a series: `chore(release): X.Y.Z`. It changes every version site (below), adds the release's section to `CHANGELOG.md` and its entry to `BUILD_NOTES.md`.
-3. **The pull request.** The owner's `fpush` signs the commits as nodemode-ai, opens the pull request and merges it with a merge commit once `ci.yml` passes.
+3. **The pull request.** The owner's `fpush` signs nodemode-ai's own commits, opens the pull request and merges it with a merge commit once `ci.yml` passes. A contributor's commits, a chat's or agent's made for one included, carry the contributor's own name and GitHub email and are never re-authored, re-signed, squashed or rebased.
 4. **The build.** The owner runs `formai-build`, which creates (or fast-forwards) `compile_vX.Y.Z` at main's head and starts formcompiler. Nobody pushes a compile branch by hand. `ci.yml` also runs on `compile_v*`.
 5. **The gate.** formcompiler reads the version from `frontend/package.json` and checks that `ci.yml` passed on that commit.
 6. **The desktop builds.** In `commands` mode: `./build_app --no-install` on macOS (arm64 and x64), `./build_app` on Linux x64 and `call build_app.bat` on Windows x64. Artifacts: the dmg, the deb, the AppImage, the NSIS installer and the MSI. formcompiler signs, notarizes and staples the dmg itself.
