@@ -179,7 +179,7 @@ function familyCard(): { el: HTMLElement; paint: (f: FamilyState) => void } {
     let line = f.enabled ? (f.peers.length ? "Waiting for the first pass" : "Looking for family members on this network") : "Off";
     if (f.enabled && s.error) line = `Problem: ${s.error}`;
     else if (f.enabled && s.ts && s.pulled) line = `Last pass ${fullStamp(s.ts)}: received ${countFmt(s.pulled.imported)} new & ${countFmt(s.pulled.applied)} changes from ${countFmt(f.peers.length)} member${f.peers.length === 1 ? "" : "s"}`;
-    if (f.too_large) line += ` · ${countFmt(f.too_large)} item${f.too_large === 1 ? " is" : "s are"} over 1 GB and cannot be received over the network`;
+    if (f.enabled && f.too_large) line += ` · ${countFmt(f.too_large)} item${f.too_large === 1 ? " is" : "s are"} over 1 GB and cannot be received over the network`;
     setText(status, line);
   }
   return { el, paint };
