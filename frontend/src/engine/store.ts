@@ -1,5 +1,6 @@
 import { prefGet, prefSet } from "./prefstore.js";
 import { api, thumbVersions } from "./api.js";
+import { toast } from "../ui/toast.js";
 import type {
   Album, DupSet, FilterName, JobState, LibrarySummary, Media, MediaPage, PeopleStatus, PeriodSummary, Person,
 } from "./types.js";
@@ -364,14 +365,26 @@ export async function trashMedia(id: number): Promise<void> {
 }
 
 export function pollJob(jobId: string, done: (job: JobState) => void): void {
+  let misses = 0;
   const tick = async () => {
-    const job = await api<JobState>(`/jobs/${jobId}`);
+    let job: JobState;
+    try {
+      job = await api<JobState>(`/jobs/${jobId}`);
+      misses = 0;
+    } catch (err) {
+      if (++misses <= 5) {
+        setTimeout(tick, 500);
+        return;
+      }
+      job = { id: jobId, kind: "", phase: "error", counts: {}, error: `Lost track of the job: ${(err as Error).message}` };
+    }
     emit("job");
     if (job.phase === "running") {
       setTimeout(tick, 500);
-    } else {
-      done(job);
+      return;
     }
+    if (job.phase === "error" && !job.flattenable?.length) toast(job.error || "The job did not finish", "error");
+    done(job);
   };
   void tick();
 }

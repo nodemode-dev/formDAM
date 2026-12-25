@@ -141,7 +141,7 @@ function runExport(ids: number[], dest: string, options: Record<string, unknown>
   void api<{ job_id: string; dest: string }>("/export", { method: "POST", body: JSON.stringify({ ids, dest, options }) }).then((res) => {
     toast(`Exporting ${countFmt(ids.length)} item${ids.length === 1 ? "" : "s"}...`);
     pollJob(res.job_id, (job) => {
-      toast(`Exported ${countFmt(job.counts.exported ?? 0)} to ${res.dest}${job.counts.skipped ? ` (${countFmt(job.counts.skipped)} skipped)` : ""}`);
+      if (job.phase === "done") toast(`Exported ${countFmt(job.counts.exported ?? 0)} to ${res.dest}${job.counts.skipped ? ` (${countFmt(job.counts.skipped)} skipped)` : ""}`);
       const waiting = job.flattenable ?? [];
       if (waiting.length && !options.flatten_pdfs) {
         void offerFlatten(waiting).then((yes) => {
@@ -253,7 +253,7 @@ export async function workflowsFlow(ids: number[]): Promise<void> {
         const job = await api<{ job_id: string }>(`/workflows/${w.id}/run`, { method: "POST", body: JSON.stringify({ ids }) });
         modal.close();
         toast(`Running ${w.name}...`);
-        pollJob(job.job_id, (s) => toast(`${w.name}: ${s.phase === "done" ? "finished" : s.phase}`));
+        pollJob(job.job_id, (s) => { if (s.phase === "done") toast(`${w.name}: finished`); });
       });
       const del = h("button", { class: "icon-btn", type: "button", "aria-label": "Delete workflow" }, iconEl("trash"));
       del.addEventListener("click", async () => { await api(`/workflows/${w.id}`, { method: "DELETE" }); void load(); });
@@ -340,7 +340,7 @@ function outputEntries(ids: number[]): CtxEntry[] {
     { label: "Workflows...", icon: "workflow", action: () => void workflowsFlow(ids) },
     { label: "Write XMP Sidecars", icon: "save", action: async () => {
       const res = await api<{ job_id: string }>("/xmp/write", { method: "POST", body: JSON.stringify({ ids }) });
-      pollJob(res.job_id, (job) => toast(`Wrote ${countFmt(job.counts.written ?? 0)} sidecar${(job.counts.written ?? 0) === 1 ? "" : "s"}`));
+      pollJob(res.job_id, (job) => { if (job.phase === "done") toast(`Wrote ${countFmt(job.counts.written ?? 0)} sidecar${(job.counts.written ?? 0) === 1 ? "" : "s"}`); });
     } },
     { label: "Read Metadata from Files", icon: "refresh", action: async () => {
       const res = await api<{ read: number }>("/xmp/read", { method: "POST", body: JSON.stringify({ ids }) });

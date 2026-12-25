@@ -172,8 +172,7 @@ export function mountDedupPage(host: HTMLElement): () => void {
       toast("Duplicate scan started");
       pollJob(res.job_id, (job) => {
         scanBtn.disabled = false;
-        if (job.phase === "error") toast(job.error, "error");
-        else {
+        if (job.phase === "done") {
           const skipped = job.counts.videos_skipped ?? 0;
           toast(`Found ${countFmt((job.counts.exact_sets ?? 0) + (job.counts.visual_sets ?? 0))} sets${skipped ? ` · ${countFmt(skipped)} videos skipped (ffmpeg missing)` : ""}`);
         }

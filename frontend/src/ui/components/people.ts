@@ -298,8 +298,7 @@ export function mountPeoplePage(host: HTMLElement): () => void {
       toast("Face scan started");
       void loadPeopleStatus();
       pollJob(res.job_id, (job) => {
-        if (job.phase === "error") toast(job.error, "error");
-        else toast(`Scan finished: ${countFmt(job.counts.faces ?? 0)} faces across ${countFmt(job.counts.scanned ?? 0)} items`);
+        if (job.phase === "done") toast(`Scan finished: ${countFmt(job.counts.faces ?? 0)} faces across ${countFmt(job.counts.scanned ?? 0)} items`);
         void loadPeopleStatus();
         void loadPeople();
       });

@@ -107,7 +107,7 @@ export function mountSearchPage(host: HTMLElement, query: string): () => void {
         toast(force ? "Rescanning every item w/ the text model..." : "Scanning...");
         pollJob(res.job_id, (job) => {
           scanBtn.disabled = false;
-          toast(job.phase === "done" ? "Text scan complete; searching again" : `Text scan ${job.phase}`);
+          if (job.phase === "done") toast("Text scan complete; searching again");
           void refreshOcrCard();
           void run();
         });

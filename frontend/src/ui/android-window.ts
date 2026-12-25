@@ -11,10 +11,7 @@ function importShared(paths: readonly string[]): void {
     .then((res) => {
       toast(paths.length === 1 ? "Adding the shared item to the library..." : `Adding ${countFmt(paths.length)} shared items to the library...`);
       pollJob(res.job_id, (job) => {
-        if (job.phase === "error") {
-          toast(job.error, "error");
-          return;
-        }
+        if (job.phase === "error") return;
         const c = job.counts;
         toast(`Added ${countFmt(c.imported ?? 0)} to the library · ${countFmt(c.duplicates ?? 0)} exact duplicates skipped`);
         invalidateMedia();

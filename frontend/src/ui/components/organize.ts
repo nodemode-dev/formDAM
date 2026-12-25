@@ -226,8 +226,8 @@ export function renameFlow(ids: number[]): void {
     window.clearTimeout(timer);
     timer = window.setTimeout(async () => {
       const res = await api<{ plan: Array<{ id: number; old: string; new: string; ok: boolean; reason: string }> }>(
-        "/media/rename/preview", { method: "POST", body: JSON.stringify({ ids: ids.slice(0, 8), template: template.value, start: Number(start.value) || 1, custom: custom.value }) });
-      patchList(preview, res.plan, (p) => String(p.id), (p) => h("div", { class: "rename-row" }, h("span", { class: "r-old" }, p.old), h("span", { class: "r-new" }, p.new)),
+        "/media/rename/preview", { method: "POST", body: JSON.stringify({ ids, template: template.value, start: Number(start.value) || 1, custom: custom.value }) });
+      patchList(preview, res.plan.slice(0, 8),(p) => String(p.id), (p) => h("div", { class: "rename-row" }, h("span", { class: "r-old" }, p.old), h("span", { class: "r-new" }, p.new)),
         (node, p) => {
           setText(node.lastElementChild as HTMLElement, p.ok ? p.new : `${p.new} (${p.reason})`);
           node.classList.toggle("muted", !p.ok);
@@ -262,7 +262,7 @@ export async function copyToFlow(ids: number[]): Promise<void> {
   }
   if (!dest) return;
   const res = await api<{ job_id: string }>("/media/copy-to", { method: "POST", body: JSON.stringify({ ids, dest }) });
-  pollJob(res.job_id, (job) => toast(`Copied ${countFmt(job.counts.copied ?? 0)} original${(job.counts.copied ?? 0) === 1 ? "" : "s"} to ${dest}`));
+  pollJob(res.job_id, (job) => { if (job.phase === "done") toast(`Copied ${countFmt(job.counts.copied ?? 0)} original${(job.counts.copied ?? 0) === 1 ? "" : "s"} to ${dest}`); });
 }
 
 interface EditWithStatus { active: boolean; adopted: number; app?: string; edit_json?: string | null; edited_ts?: number | null }

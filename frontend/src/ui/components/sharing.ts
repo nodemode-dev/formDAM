@@ -34,10 +34,7 @@ function writeGallery(ids: number[], title: string, dest: string, flatten: boole
         });
         return;
       }
-      if (job.phase === "error") {
-        toast(job.error || "The gallery could not be written", "error");
-        return;
-      }
+      if (job.phase === "error") return;
       toast(`Web gallery written with ${countFmt(job.counts.written ?? 0)} item${(job.counts.written ?? 0) === 1 ? "" : "s"}${job.counts.skipped ? `, ${countFmt(job.counts.skipped)} private or unreadable skipped` : ""}`);
     });
   }).catch((err) => toast((err as Error).message, "error"));
