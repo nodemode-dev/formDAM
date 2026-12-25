@@ -77,7 +77,7 @@ def start(media_id: int, app: Optional[str], store: Callable[[int, Dict[str, Any
     work = _working_copy(row)
     st = os.stat(work)
     with _lock:
-        _sessions[media_id] = {"root": root, "work": work,"app": app or "", "name": row["name"], "mtime": st.st_mtime, "size": st.st_size,
+        _sessions[media_id] = {"root": root, "work": work, "app": app or "", "name": row["name"], "mtime": st.st_mtime, "size": st.st_size,
                                "pending": None, "started": time.time(), "adopted": 0, "store": store}
     if not filesvc.open_with(work, app):
         with _lock:

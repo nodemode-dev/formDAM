@@ -323,6 +323,10 @@ window.addEventListener("hashchange", syncRoute);
 syncRoute();
 void refreshSummary();
 void loadAlbums();
+if (sessionStorage.getItem("dam.editsEnded")) {
+  sessionStorage.removeItem("dam.editsEnded");
+  toast("The open Edit With hand-over was ended. Changes saved in the other app will not come back.", "info", undefined, 7000);
+}
 void loadDesktopEntry().then((entry) => {
   if (entry.outcome !== "added") return;
   toast("formDAM was added to your applications menu. You can remove it now or turn this off at any time in Settings.", "info", {

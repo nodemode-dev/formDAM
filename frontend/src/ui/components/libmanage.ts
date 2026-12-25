@@ -65,11 +65,6 @@ export function mountLibraryPage(host: HTMLElement): () => void {
     h("div", { class: "ed-sec-title" }, "Referenced Files"),
     h("div", { class: "row-gap" }, consolidateBtn, refNote)));
 
-  if (sessionStorage.getItem("dam.editsEnded")) {
-    sessionStorage.removeItem("dam.editsEnded");
-    toast("The open Edit With hand-over was ended. Changes saved in the other app will not come back.", "info", undefined, 7000);
-  }
-
   const load = async () => {
     const info = await api<LibraryInfo>("/library");
     setText(title, info.name);
