@@ -165,6 +165,7 @@ export interface JobState {
   counts: Record<string, number>;
   error: string;
   flattenable?: Array<{ id: number; name: string }>;
+  failures?: string[];
 }
 
 export interface DupSet {

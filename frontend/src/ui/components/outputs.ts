@@ -137,13 +137,23 @@ export async function fileInfoFlow(ids: number[]): Promise<void> {
   modal.body.append(body, h("div", { class: "modal-foot" }, tplSel, saveTpl, h("span", { class: "head-spacer" }), cancel, save), auto.wrap);
 }
 
+function showSkipped(reasons: string[]): void {
+  const modal = openModal("Not Exported", 460);
+  const rows = reasons.slice(0, 8).map((reason) => h("li", {}, reason));
+  if (reasons.length > 8) rows.push(h("li", {}, "and more"));
+  modal.body.append(h("ul", { class: "flatten-list" }, ...rows));
+}
+
 function runExport(ids: number[], dest: string, options: Record<string, unknown>): void {
   void api<{ job_id: string; dest: string }>("/export", { method: "POST", body: JSON.stringify({ ids, dest, options }) }).then((res) => {
     toast(`Exporting ${countFmt(ids.length)} item${ids.length === 1 ? "" : "s"}...`);
     pollJob(res.job_id, (job) => {
       if (job.phase === "done") toast(`Exported ${countFmt(job.counts.exported ?? 0)} to ${res.dest}${job.counts.skipped ? ` (${countFmt(job.counts.skipped)} skipped)` : ""}`);
       const waiting = job.flattenable ?? [];
-      if (waiting.length && !options.flatten_pdfs) {
+      const offering = waiting.length > 0 && !options.flatten_pdfs;
+      const refused = (job.failures ?? []).filter((reason) => !(offering && waiting.some((item) => reason.startsWith(`${item.name}: `))));
+      if (refused.length) showSkipped(refused);
+      if (offering) {
         void offerFlatten(waiting).then((yes) => {
           if (yes) runExport(waiting.map((item) => item.id), dest, { ...options, flatten_pdfs: true });
         });
