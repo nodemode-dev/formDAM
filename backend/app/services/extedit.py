@@ -11,6 +11,7 @@ from . import decode, editsvc, filesvc, libraryfs
 
 POLL_S = 1.5
 MAX_AGE_S = 12 * 3600
+MAX_MISSES = 3
 KEEP = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".heic", ".heif", ".webp"}
 
 _lock = threading.Lock()
@@ -126,10 +127,16 @@ def _tick() -> None:
     with _lock:
         items = list(_sessions.items())
     for media_id, s in items:
-        if now - s["started"] > MAX_AGE_S or not os.path.isfile(s["work"]):
+        try:
+            st = os.stat(s["work"])
+        except OSError:
+            st = None
+        s["misses"] = 0 if st else s.get("misses", 0) + 1
+        if now - s["started"] > MAX_AGE_S or s["misses"] > MAX_MISSES:
             stop(media_id)
             continue
-        st = os.stat(s["work"])
+        if st is None:
+            continue
         sig = (st.st_mtime, st.st_size)
         if sig == (s["mtime"], s["size"]):
             s["pending"] = None
@@ -150,6 +157,8 @@ def _loop() -> None:
         time.sleep(POLL_S)
         try:
             _tick()
+        except Exception:
+            pass
         finally:
             reset_thread_conn()
         with _lock:
