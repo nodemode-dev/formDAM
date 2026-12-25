@@ -17,9 +17,20 @@ const MIN_PASSWORD = 16;
 let native = false;
 
 function waitJob(id: string): Promise<Job> {
+  let misses = 0;
   return new Promise((resolve) => {
     const tick = async () => {
-      const job = await api<Job>(`/jobs/${id}`);
+      let job: Job;
+      try {
+        job = await api<Job>(`/jobs/${id}`);
+        misses = 0;
+      } catch (err) {
+        if (++misses <= 5) {
+          window.setTimeout(() => void tick(), 600);
+          return;
+        }
+        job = { phase: "error", counts: {}, error: `Lost track of the job: ${(err as Error).message}` };
+      }
       if (job.phase === "running") window.setTimeout(() => void tick(), 600);
       else resolve(job);
     };
