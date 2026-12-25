@@ -1,12 +1,13 @@
 import hashlib
 import io
 import os
+import threading
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from ..config import cache_dir
-from ..db import q1, setting_get
+from ..db import q1, reset_thread_conn, setting_get
 from ..services import decode, editsvc, libraryfs
 from .guard import ensure_visible
 from .revalidate import NO_STORE, file_tag, must_not_store, revalidated_file, revalidated_headers
@@ -53,6 +54,18 @@ def sweep_cache() -> int:
         total -= size
         removed += 1
     return removed
+
+
+def sweep_at_start() -> None:
+    def run() -> None:
+        try:
+            sweep_cache()
+        except Exception as exc:
+            print(f"render cache: the sweep at start stopped: {exc}", flush=True)
+        finally:
+            reset_thread_conn()
+
+    threading.Thread(target=run, name="formDAM-render-sweep", daemon=True).start()
 
 
 def clear_cached(media_id: int) -> None:

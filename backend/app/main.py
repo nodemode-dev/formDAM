@@ -49,6 +49,7 @@ async def lifespan(app: FastAPI):
     housekeeping.register(render.sweep_cache)
     output.start_autosave()
     housekeeping.start()
+    render.sweep_at_start()
     browse.ensure_backfill()
     geo.ensure_geo_backfill()
     discover.ensure_clip()
