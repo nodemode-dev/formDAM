@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.36.2
+
+formDAM opens on Android.
+
+### Fixed
+- Android: the app opened with "This window is not connected to formDAM" and nothing else. It now opens your library.
+
 ## 1.36.1
 
 A small fix release.

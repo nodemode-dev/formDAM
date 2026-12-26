@@ -338,7 +338,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        view.loadUrl(Uri.parse(address.origin).buildUpon().path("/").fragment("dam-key=${address.key}").build().toString())
+        view.loadUrl(Uri.parse(address.origin).buildUpon().path("/").encodedFragment("dam-key=${address.key}").build().toString())
     }
 
     private fun ours(uri: Uri): Boolean {

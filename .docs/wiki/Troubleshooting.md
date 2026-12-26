@@ -8,6 +8,7 @@ Real failures recorded in `CHANGELOG.md`, `BUILD_NOTES.md` and the HASHOUT logs,
 | --- | --- |
 | "the engine is not installed" or "the interface is not installed" | Run `setup/formDAM_oc_install` (or just `./formDAM`, which installs what is missing). |
 | The window says it is not connected | Open the address the boot printed, ending in `#dam-key=...`; the window trades the key for its session. |
+| The Android app opens with "This window is not connected to formDAM" (v1.36.1 and earlier) | The app wrote the window's key into its address in a form the window could not read. Update to v1.36.2. |
 | A script gets refused | Automation Access is off. Settings > Privacy turns it on and shows the token; send it as `x-dam-automation`, with `x-dam-local: 1` on every write. |
 | No video thumbnails, waveforms or audio tags | ffmpeg is missing. Put it on PATH, or set `FORM_FFMPEG_AUTO=1` so a source run downloads the checked build. |
 

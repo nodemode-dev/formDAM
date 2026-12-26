@@ -1,5 +1,9 @@
 # formDAM build notes
 
+## v1.36.2 (2026-12-26) · the Android app opens the library
+
+Fixed: the Android app always opened on "This window is not connected to formDAM" (issue 29), since the shell encoded the `=` in the window's address. The reason and what was checked are in `android/HASHOUT_LOG.md` section 8. Not run on a device.
+
 ## v1.36.1 (2026-12-23) · right-click never opens the browser's menu
 
 Fixed: the browser's menu still opened on sliders, checkboxes, colour swatches and the splash. The reasons are in `frontend/HASHOUT_LOG.md`.
