@@ -41,3 +41,11 @@ Android runs no program an app downloaded (API 29 and newer), so FFmpeg ships in
 ## 7. Engine discovery and Termux (EngineProvider, Termux)
 
 Both are the family's shared files with only the package line changed, per `shared/CHANGES.md`: the manifest declares no custom permission, the provider is exported with authority `${applicationId}.engine`, and `EngineProvider.clear()` runs when the engine fails to start and when its thread ends (`formdam_android.wait`). formDAM's engine has no MCP endpoint, so the provider's `mcp` column is empty. The bridge's three Termux calls answer only pages from the engine's own origin.
+
+## 8. The window's key in the address (MainActivity.open) · v1.36.2, logged 2026-12-26
+
+kind: fix · issue 29
+
+The window is opened at `/#dam-key=<key>` and `frontend/src/engine/session.ts` looks for exactly that text. `Uri.Builder.fragment()` encodes what it is given, so the address was `#dam-key%3D<key>`, the window found no key and showed "This window is not connected to formDAM" at every start since 1.35.0. `encodedFragment()` puts the text in as it is; the key is 64 hex digits, so nothing in it needs encoding.
+
+Checked: both calls run on an emulated Android 14 give the two addresses above. The built window on the engine with only the Android packages, in Chrome at 1280x800 and 412x915, shows the lock screen with the old address and the library with the new one, also after a reload. The APK builds. The app's own window was not seen on Android, and nothing ran on a device.
