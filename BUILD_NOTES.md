@@ -6,6 +6,10 @@ Fixed: Edit With gave up when a program replaced the file, and outlived a switch
 
 Built and checked here, on Linux: `npm run build`, `npm test`, `npm audit`, the backend suite, `setup/notices.py --check`, the window smoke tests, and the built window in Chrome with its engine: Duplicates, Rename with its preview, an export that refuses an item, Repair and a package with their polls cut off, and Edit With through a replaced file and a switch of library. The Icon Composer step ran with a stand-in for actool. Not checked: Windows, macOS, Android, any packaged app, two computers on a family network, and visual search with its model. No Rust source changed.
 
+## v1.36.2 (2026-12-26) · the Android app opens the library
+
+Fixed: the Android app always opened on "This window is not connected to formDAM" (issue 29), since the shell encoded the `=` in the window's address. The reason and what was checked are in `android/HASHOUT_LOG.md` section 8. Not run on a device.
+
 ## v1.36.1 (2026-12-23) · right-click never opens the browser's menu
 
 Fixed: the browser's menu still opened on sliders, checkboxes, colour swatches and the splash. The reasons are in `frontend/HASHOUT_LOG.md`.

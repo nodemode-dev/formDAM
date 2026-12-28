@@ -20,6 +20,13 @@ A fix release of 25 December 2026, for Edit With, renaming, search, exports and 
 - When formDAM loses touch with a running job, for example a repair or an encrypted package, it says so and its button comes back. Before, the button could stay disabled until the window was reloaded.
 - Repair Library no longer counts the same thumbnails as rebuilt on every run.
 
+## 1.36.2
+
+formDAM opens on Android.
+
+### Fixed
+- Android: the app opened with "This window is not connected to formDAM" and nothing else. It now opens your library.
+
 ## 1.36.1
 
 A small fix release.
