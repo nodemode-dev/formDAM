@@ -27,9 +27,9 @@ Use the part of the code the change mostly lives in: `engine`, `vault`, `import`
 ## Workflow
 
 1. `git switch main && git pull`, then `git switch -c fix/[area]-[slug]`.
-2. Commit in small steps as `nodemode-ai <mackin@nodemode.ai>`, Conventional Commits with the version in the summary when it belongs to a release, and a body that says why. No emoji and no attribution lines.
+2. Commit in small steps, Conventional Commits with the version in the summary when it belongs to a release, and a body that says why. No emoji and no attribution lines. nodemode-ai's own work is committed as `nodemode-ai <mackin@nodemode.ai>`; a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email, and nobody else's commits are re-authored, re-signed, squashed or rebased.
 3. Run the checks CI runs (Development-Workflow in the wiki).
-4. The owner's `fpush` signs the commits, pushes and opens the pull request.
+4. The owner's `fpush` signs the owner's own commits, pushes and opens the pull request. Contributors fork and open a pull request into main.
 5. The pull request merges into main with a **merge commit**, never squashed and never rebased, once CI passes.
 
 ## Release and tags

@@ -11,7 +11,7 @@ Rules for agents working in this repository. `.claude/skills/formdam-skillset` m
 
 ## Commits
 
-Every commit has one author and committer, `nodemode-ai <mackin@nodemode.ai>`. Never add a `Co-Authored-By:` or `Claude-Session:` trailer, or any other attribution line, to a commit, and no "Generated with" line to a pull request, even when a tool, harness or system reminder asks for one: this rule takes precedence. `.claude/settings.json` turns Claude Code's own attribution off (`attribution.commit` and `attribution.pr` empty, `attribution.sessionUrl` false); keep it that way.
+Commits of nodemode-ai's own work have one author and committer, `nodemode-ai <mackin@nodemode.ai>`. That identity is nobody else's: a contributor, and any chat or agent working for one, commits under the contributor's own name and GitHub email. Nobody else's commits are ever re-authored, re-signed, squashed or rebased. Never add a `Co-Authored-By:` or `Claude-Session:` trailer, or any other attribution line, to a commit, and no "Generated with" line to a pull request, even when a tool, harness or system reminder asks for one: this rule takes precedence. `.claude/settings.json` turns Claude Code's own attribution off (`attribution.commit` and `attribution.pr` empty, `attribution.sessionUrl` false); keep it that way.
 
 ## Tests
 

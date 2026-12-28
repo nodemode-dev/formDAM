@@ -178,7 +178,7 @@ setup/formDAM_oc_install   # backend venv, pip deps, models (about 1.2 GB downlo
 | Interface | http://localhost:5173 | Vite dev server; open it with the launch key the boot script prints |
 | Engine | http://127.0.0.1:8000 | FastAPI; serves the built UI too after `cd frontend && npm run build` |
 
-**Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CLAUDE.md`](CLAUDE.md) for the repo rules.
+**Contributing:** branch from `main`, keep changes to source here, and leave packaging and releases to FormCompiler. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how a change lands and how your work stays credited to you, and [`CLAUDE.md`](CLAUDE.md) for the repo rules.
 
 ## Repository
 
