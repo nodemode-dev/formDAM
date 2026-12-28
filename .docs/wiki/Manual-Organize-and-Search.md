@@ -36,7 +36,7 @@ Group related shots into a stack from the selection bar; Make Stack Top chooses 
 
 ## Duplicates
 
-**Duplicates** (Utilities): Scan Library finds **Exact** and **Visual** (visually identical) sets, optionally Include videos and Auto-resolve exact sets during scan. In each set, choose Keep this one, or Keep best, trash the rest; Resolve all exact handles every exact set. Removed copies go to Recently Deleted.
+**Duplicates** (Utilities): Scan Library finds sets of pictures that look the same, optionally with Include videos. Identical files never form a set, because import skips a file the library already holds ([[Manual-Library]]). The copies in a set look alike but are not the same file, so look before you choose Keep this one, Trash, or Keep best, trash the rest. Removed copies go to Recently Deleted.
 
 ## Search and Advanced Find
 

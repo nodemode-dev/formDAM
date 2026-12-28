@@ -310,11 +310,11 @@ def text_sql(text: str, fields: Optional[List[str]] = None) -> Tuple[str, List[A
         if alts:
             out.append("(" + " OR ".join(alts) + ")")
     joined = ("(" + " AND ".join(out) + ")") if out else "1=1"
-    if "visual" in wanted and out:
+    if "visual" in wanted:
         found = _visual_ids(text)
-        if found:
-            joined = f"({joined} OR m.id IN ({','.join('?' * len(found))}))"
-            params.extend(found)
+        ids = f"m.id IN ({','.join('?' * len(found))})" if found else "0=1"
+        joined = f"({joined} OR {ids})" if out else ids
+        params.extend(found)
     return joined, params
 
 

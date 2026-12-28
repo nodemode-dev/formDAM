@@ -1,5 +1,54 @@
 # backend HASHOUT_LOG · formDAM
-current: v1.36.0 · 2026-12-21
+current: v1.36.3 · 2026-12-25
+### app/services/extedit.py _tick, _loop, stop_all, start; routers/library.py switch_library · an Edit With hand-over outlives a replaced file and ends with its library
+- refers-to: extedit MAX_MISSES, _adopting, stop_all (new), the session's "root" and "misses"; library switch_library "edits_ended"; ../frontend/src/ui/components/libmanage.ts switchTo; ../frontend/src/main.ts (the message)
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+Many programs save by writing a new file and swapping it in. The watcher took the gap for the end of the edit, deleted the working copy and forgot the session. It now lets four polls in a row miss the file (about six seconds) before it gives up, and an error in one poll no longer ends the thread, which nothing would have started again. Sessions are keyed by media id, and ids start at 1 in every library, so a switch ends them all: the switch is not refused, because a hand-over has no end the person can wait for. `_adopting` lets an adoption that has begun finish in its own library first. A session also carries its library root, so a switch by any other route drops it at the next poll. A save made after the switch is lost to formDAM, and the window says so.
+
+### app/services/filesvc.py rename_plan, rename, _apply, _park, _restore, _still_held · a rename may use the names its own files give up
+- refers-to: filesvc _unique (freed), rename_plan, rename, _sidecar, _move_sidecar, _record, _park, _restore, _apply, _still_held; routers/files.py rename_preview; ../frontend/src/ui/components/organize.ts renameFlow
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+Every file on disk counted as taken, also the ones about to move, so shifting a sequence by one gave "-1" to all but the last. The plan now collects the names the selection gives up, and files move in the order that frees them: each chain is walked to its free end and applied backwards. A ring of names has no free end, so one file steps aside under `.dam-rename-<random>` with its own extension; Repair already skips names that start with a dot, and the catalog follows each step, so a stop halfway loses no file. A photo whose name is already right is Unchanged; it used to get "-1". An item whose file is missing keeps its name in the catalog, because two rows at one path would make one item's removal take the other's file. A name held outside the selection still gives "-1", as before. The preview now plans the whole selection and shows the first eight, since eight alone cannot know which names come free. It had never answered: `POST /media/{media_id}/preview` in routers/edit.py is registered first and took "rename" for an id, so that route now matches numbers only (`{media_id:int}`). No other engine route is taken by another.
+
+### app/services/query.py text_sql · visual search can be the only scope
+- refers-to: query text_sql, _visual_ids; the scope chips in ../frontend/src/ui/components/search.ts
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+The visual matches were only added to a query that already had a condition, so "Looks like" alone gave no condition and every item. It now stands alone, and no match (or no model) gives an empty result, where the page offers the scan. A Smart Album saved with only that scope starts to match what it says.
+
+### app/services/syncsvc.py SHARED_MAX, _note_too_large, too_large, _apply_media, _apply_retract; familynet.py _fetch_objects · originals over 1 GiB stay where they are, and are counted
+- refers-to: syncsvc SHARED_MAX (2**31 - 1 to 2**30), setting "sync_too_large"; familynet _fetch_objects (size check before the request); routers/syncapi.py _family too_large; ../frontend/src/ui/components/sharing.ts paint
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+An original travels as one sealed message, so both computers hold it in memory twice. The old limit was the cipher's own (v1.28.9 entry); between 1 and 2 GiB the outcome depended on free memory and nobody was told. The receiver now does not ask above 1 GiB, moves on in the journal and counts the item. The count drops when the item is taken back or arrives. A photo whose live video is over the limit arrives as a still. The sending side still answers an older version that asks. Larger files need the original cut into sealed pieces, which changes the format between versions, so that stays open.
+
+### app/routers/render.py sweep_cache, sweep_at_start; main.py lifespan · the render cache has a limit
+- refers-to: render RENDER_CACHE_BYTES, setting "render_cache_bytes", sweep_cache, sweep_at_start; main lifespan; services/housekeeping.py INTERVAL_S
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+Only a deleted or edited photo's renders were ever removed. The sweep drops the least recently used past 2 GiB, by the later of read and write time, because Windows and some mounts do not keep read times. Housekeeping first runs after six hours, so the sweep also runs once at start, on its own thread, since a cache that has grown for years takes time to clear.
+
+### app/routers/library.py repair_job; app/services/outputsvc.py export_job · Repair counts what it rebuilt, and an export keeps its reasons
+- refers-to: library repair_job thumbs_rebuilt; thumbs.ensure_thumb (stand-in posters and cards, unchanged); outputsvc export_job state "failures"
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+`ensure_thumb` may answer with a stand-in stored under another name, so a video without FFmpeg counted as rebuilt on every run; only the file Repair looked for counts now. Export already recorded why an item was left out; the list is capped at 200 because it lives in the job's state, and the window shows it.
+
+### ../setup/build_macos_app ICON_CONF · the Icon Composer step hands its resource to the build instead of editing tauri.conf.json
+- refers-to: build_macos_app ICON_CONF, PYWIRE, both `tauri build` lines; ../src-tauri/icons/iconassets/bundle.json (written by the step, ignored); ../src-tauri/tauri.conf.json bundle.resources (not touched)
+- kind: fix
+- logged: v1.36.3 · 2026-12-25
+
+The step noted in the v1.29.0 entry appended to `bundle.resources` as if it were a list. Writing the entry into the tracked file would have worked, but the compiled folder is ignored, so a commit of that change would break the Linux and Windows builds, and a later run where actool fails would name a file that is gone. The entry now lives in a small file beside Assets.car, given to both build lines with `--config`, which Tauri merges key by key. The target is `Assets.car` at the root of Resources, where macOS looks for `CFBundleIconName`. Checked on Linux with a stand-in actool and a stand-in program bundled as a deb: Assets.car lies beside the other resources and no tracked file changed. Not run: a macOS build.
+
 ### engine_start.py, desktop_entry.py main, _serve, app/ffmpeg_fetch.py host_triple, .github/workflows/ci.yml · a start that never asks WMI
 - refers-to: engine_start (new, the family's shared file) no_wmi, watch_start; desktop_entry main, _serve; ffmpeg_fetch host_triple, reached by `ffmpeg_fetch.start()` while app.main is imported
 - kind: fix

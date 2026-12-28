@@ -249,7 +249,9 @@ def export_job(ids: List[int], dest: str, opts: Dict[str, Any], state: Dict[str,
         try:
             done = export_one(row, dest, seq, merged, taken)
         except ExportError as err:
-            state.setdefault("failures", []).append(str(err))
+            reasons = state.setdefault("failures", [])
+            if len(reasons) < 200:
+                reasons.append(str(err))
             if _flattenable(err):
                 state.setdefault("flattenable", []).append({"id": media_id, "name": row["name"]})
             done = None

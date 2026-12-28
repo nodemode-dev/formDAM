@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.36.3
+
+A fix release of 25 December 2026, for Edit With, renaming, search, exports and shared libraries.
+
+### Changed
+- Duplicates no longer offers Resolve all exact, Auto-resolve exact sets during scan or the Exact filter. Import skips a file the library already holds, so they never had anything to act on. The page now says that the copies in a set look alike but are not the same file.
+- Shared Library: an original over 1 GB is no longer attempted over the network. It stays on the computer that has it, and the Sharing page counts what could not be received. Before, it was tried without a word and could use up a computer's memory.
+- The rendered copies formDAM keeps of photos you have viewed are held to about 2 GB; the oldest are removed and made again when needed. Before, they were kept for as long as the photo was in the library.
+
+### Fixed
+- Edit With: a program that saves by replacing the file no longer ends the round trip. Its edit now comes back to the photo.
+- Opening another library now ends an open Edit With hand-over and says so. Before, a later save in the other program could land on a photo in the library you had just opened.
+- Renaming photos in a sequence no longer adds "-1" when a name is only held by another photo of the same rename, or is already right.
+- The Rename window shows how the new names will look before you rename. Before, that list stayed empty.
+- Searching with only "Looks like" turned on shows the pictures that match, or none. Before, it showed the whole library.
+- An export that leaves items out now lists the reasons. Before, it gave only their number.
+- A background job that fails now shows its reason. Before, many were announced as finished.
+- When formDAM loses touch with a running job, for example a repair or an encrypted package, it says so and its button comes back. Before, the button could stay disabled until the window was reloaded.
+- Repair Library no longer counts the same thumbnails as rebuilt on every run.
+
 ## 1.36.2
 
 formDAM opens on Android.

@@ -34,10 +34,7 @@ function writeGallery(ids: number[], title: string, dest: string, flatten: boole
         });
         return;
       }
-      if (job.phase === "error") {
-        toast(job.error || "The gallery could not be written", "error");
-        return;
-      }
+      if (job.phase === "error") return;
       toast(`Web gallery written with ${countFmt(job.counts.written ?? 0)} item${(job.counts.written ?? 0) === 1 ? "" : "s"}${job.counts.skipped ? `, ${countFmt(job.counts.skipped)} private or unreadable skipped` : ""}`);
     });
   }).catch((err) => toast((err as Error).message, "error"));
@@ -111,7 +108,7 @@ function syncCard(channel: "personal" | "shared", heading: string, hint: string,
 }
 
 interface FamilyPeer { dev: string; name: string; ip: string; port: number; seen: number; synced?: number; manual: boolean }
-interface FamilyState { enabled: boolean; has_key: boolean; port: number; family_id: string; running: boolean; peers: FamilyPeer[]; status: SyncChannel }
+interface FamilyState { enabled: boolean; has_key: boolean; port: number; family_id: string; running: boolean; peers: FamilyPeer[]; status: SyncChannel; too_large: number }
 
 function familyCard(): { el: HTMLElement; paint: (f: FamilyState) => void } {
   const enabled = h("input", { type: "checkbox" }) as HTMLInputElement;
@@ -182,6 +179,7 @@ function familyCard(): { el: HTMLElement; paint: (f: FamilyState) => void } {
     let line = f.enabled ? (f.peers.length ? "Waiting for the first pass" : "Looking for family members on this network") : "Off";
     if (f.enabled && s.error) line = `Problem: ${s.error}`;
     else if (f.enabled && s.ts && s.pulled) line = `Last pass ${fullStamp(s.ts)}: received ${countFmt(s.pulled.imported)} new & ${countFmt(s.pulled.applied)} changes from ${countFmt(f.peers.length)} member${f.peers.length === 1 ? "" : "s"}`;
+    if (f.enabled && f.too_large) line += ` · ${countFmt(f.too_large)} item${f.too_large === 1 ? " is" : "s are"} over 1 GB and cannot be received over the network`;
     setText(status, line);
   }
   return { el, paint };

@@ -15,7 +15,7 @@ from . import libraryfs
 CHANNELS = ("personal", "shared")
 ROOT = "DAM Sync"
 INTERVAL_S = 60
-SHARED_MAX = 2**31 - 1
+SHARED_MAX = 2**30
 FIELDS = ("favorite", "rating", "label", "rejected", "title", "caption", "alt_text", "edit_json", "hidden", "trashed_ts",
           "created_ts", "lat", "lon", "location_hidden", "shared_lib", "trim_in", "trim_out")
 SYNCABLE = "m.private=0 AND m.live_of IS NULL"
@@ -27,6 +27,20 @@ _lock = threading.Lock()
 _thread: Optional[threading.Thread] = None
 _wake = threading.Event()
 _status: Dict[str, Dict[str, Any]] = {c: {} for c in CHANNELS}
+
+
+def _too_large_shas() -> set:
+    return set(filter(None, (setting_get("sync_too_large") or "").split(",")))
+
+
+def _note_too_large(sha: str, skipped: bool) -> None:
+    known = _too_large_shas()
+    if (sha in known) != skipped:
+        setting_set("sync_too_large", ",".join(sorted(known | {sha} if skipped else known - {sha})))
+
+
+def too_large() -> int:
+    return sum(1 for sha in _too_large_shas() if q1("SELECT 1 AS x FROM media WHERE sha256=?", (sha,)) is None)
 
 
 def device_id() -> str:
@@ -302,6 +316,8 @@ def _apply_retract(rec: Dict[str, Any]) -> bool:
     if not SHA_RE.match(str(rec.get("sha") or "")):
         return True
     row = q1("SELECT * FROM media WHERE sha256=? AND size=?", (rec["sha"], rec.get("size")))
+    if row is None:
+        _note_too_large(rec["sha"], False)
     if row is None or row["private"] or row["hidden"] or _vaulted(row["id"]):
         return True
     ex("UPDATE media SET hidden=1, meta_ts=? WHERE id=?", (rec.get("ts") or time.time(), row["id"]))
@@ -318,15 +334,16 @@ def _apply_media(channel: str, base: str, rec: Dict[str, Any]) -> bool:
     row = q1("SELECT * FROM media WHERE sha256=? AND size=?", (rec["sha"], rec["size"]))
     fields = rec.get("fields") or {}
     if row is None:
-        if fields.get("trashed_ts") or fields.get("hidden"):
-            return True
-        if channel == "shared" and not fields.get("shared_lib"):
+        if fields.get("trashed_ts") or fields.get("hidden") or (channel == "shared" and not fields.get("shared_lib")):
+            if channel == "shared":
+                _note_too_large(rec["sha"], False)
             return True
         src = _object_path(base, rec["sha"], os.path.splitext(str(rec.get("name") or ""))[1])
         if src is None:
             return True
         if not os.path.isfile(src) and channel == "shared" and int(rec.get("size") or 0) > SHARED_MAX:
-            print(f"sync: {rec.get('name')} is 2 GiB or larger and cannot travel through the Shared Library yet; skipped", flush=True)
+            print(f"sync: {rec.get('name')} is over 1 GiB and cannot travel through the Shared Library yet; skipped", flush=True)
+            _note_too_large(rec["sha"], True)
             return True
         if not os.path.isfile(src):
             return False
@@ -351,7 +368,9 @@ def _apply_media(channel: str, base: str, rec: Dict[str, Any]) -> bool:
     elif channel == "shared" and not row["shared_lib"] and not row["shared_origin"]:
         return True
     if isinstance(rec.get("live"), dict) and not fields.get("trashed_ts") and not _attach_live(base, row["id"], rec["live"]):
-        return False
+        if channel != "shared" or int(rec["live"].get("size") or 0) <= SHARED_MAX:
+            return False
+        _note_too_large(rec["live"]["sha"], True)
     if channel == "shared" and not fields.get("shared_lib"):
         if not row["shared_lib"] or float(rec.get("ts") or 0) <= float(row["meta_ts"] or 0):
             return True

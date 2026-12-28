@@ -35,7 +35,8 @@ const MEDIA_EXT = new Set(["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", 
 
 async function switchTo(path: string, create = false, name?: string): Promise<void> {
   try {
-    await api("/library/switch", { method: "POST", body: JSON.stringify({ path, create, name }) });
+    const res = await api<{ edits_ended?: number }>("/library/switch", { method: "POST", body: JSON.stringify({ path, create, name }) });
+    if (res.edits_ended) sessionStorage.setItem("dam.editsEnded", "1");
     toast("Opening library...");
     location.hash = "#/library";
     location.reload();
@@ -104,7 +105,7 @@ export function mountLibraryPage(host: HTMLElement): () => void {
       const imp = h("button", { class: "btn", type: "button" }, `Import ${countFmt(r.orphans.length)} Unknown File${r.orphans.length === 1 ? "" : "s"}`);
       imp.addEventListener("click", async () => {
         const job = await api<{ job_id: string }>("/library/import-orphans", { method: "POST" });
-        pollJob(job.job_id, (s) => { toast(`Imported ${countFmt(s.counts.imported ?? 0)}`); invalidateMedia(); void refreshSummary(); });
+        pollJob(job.job_id, (s) => { if (s.phase === "done") toast(`Imported ${countFmt(s.counts.imported ?? 0)}`); invalidateMedia(); void refreshSummary(); });
       });
       nodes.push(h("div", { class: "row-gap" }, h("span", {}, `${countFmt(r.orphans.length)} files in the library folder are not in the catalog.`), imp));
     }
@@ -115,12 +116,12 @@ export function mountLibraryPage(host: HTMLElement): () => void {
     repairBtn.disabled = true;
     const job = await api<{ job_id: string }>("/library/repair", { method: "POST", body: JSON.stringify({ deep: deep.checked }) });
     toast("Repairing...");
-    pollJob(job.job_id, () => { repairBtn.disabled = false; toast("Repair finished"); void load(); });
+    pollJob(job.job_id, (s) => { repairBtn.disabled = false; if (s.phase === "done") toast("Repair finished"); void load(); });
   });
   consolidateBtn.addEventListener("click", async () => {
     consolidateBtn.disabled = true;
     const job = await api<{ job_id: string }>("/library/consolidate", { method: "POST", body: JSON.stringify({ ids: [] }) });
-    pollJob(job.job_id, (s) => { toast(`Copied ${countFmt(s.counts.copied ?? 0)} into the library${s.counts.offline ? `, ${countFmt(s.counts.offline)} offline` : ""}`); void load(); });
+    pollJob(job.job_id, (s) => { consolidateBtn.disabled = false; if (s.phase === "done") toast(`Copied ${countFmt(s.counts.copied ?? 0)} into the library${s.counts.offline ? `, ${countFmt(s.counts.offline)} offline` : ""}`); void load(); });
   });
   open.addEventListener("click", async () => {
     const path = await pickFolder("Open Library");
@@ -215,7 +216,7 @@ export function mountDiskPage(host: HTMLElement, startPath: string): () => void 
     const job = await api<{ job_id: string }>("/import", { method: "POST", body: JSON.stringify({ path: paths[0], paths, reference }) });
     toast(`${reference ? "Adding" : "Importing"} ${countFmt(paths.length)}...`);
     pollJob(job.job_id, (s) => {
-      toast(`${reference ? "Added in place" : "Imported"} ${countFmt(s.counts.imported ?? 0)} · ${countFmt(s.counts.duplicates ?? 0)} already in the library`);
+      if (s.phase === "done") toast(`${reference ? "Added in place" : "Imported"} ${countFmt(s.counts.imported ?? 0)} · ${countFmt(s.counts.duplicates ?? 0)} already in the library`);
       invalidateMedia();
       void refreshSummary();
       if (listing) void load(listing.path);

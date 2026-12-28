@@ -78,6 +78,11 @@ def switch_library(body: SwitchIn):
     os.makedirs(path, exist_ok=True)
     from .. import vaultcrypt
 
+    ended = 0
+    if os.path.realpath(path) != os.path.realpath(library_root()):
+        from ..services import extedit
+
+        ended = extedit.stop_all()
     vaultcrypt.stop()
     from ..services import assetwork
     assetwork.stop()
@@ -96,7 +101,7 @@ def switch_library(body: SwitchIn):
             kick()
         except Exception:
             pass
-    return library_info()
+    return {**library_info(), "edits_ended": ended}
 
 
 @router.post("/library/forget")
@@ -139,7 +144,8 @@ def repair_job(deep: bool, state: Dict[str, Any]) -> None:
                 report[key].append({"id": row["id"], "name": row["name"], "path": path})
             continue
         if not os.path.isfile(thumbs.thumb_path(row["id"], 384)):
-            if thumbs.ensure_thumb(row["id"], row["rel_path"], row["kind"], 384):
+            made = thumbs.ensure_thumb(row["id"], row["rel_path"], row["kind"], 384)
+            if made and os.path.isfile(thumbs.thumb_path(row["id"], 384)):
                 counts["thumbs_rebuilt"] += 1
         if deep and row["sha256"] and _sha(path) != row["sha256"]:
             counts["mismatched"] += 1

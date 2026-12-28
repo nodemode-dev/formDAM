@@ -80,7 +80,7 @@ def _family():
 
     s = familynet.settings()
     return {**s, "family_id": familynet.family_id(), "running": familyserver.running(), "peers": familynet.peers(),
-            "status": syncsvc.config("shared")}
+            "status": syncsvc.config("shared"), "too_large": syncsvc.too_large()}
 
 
 @router.get("/family")

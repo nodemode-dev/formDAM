@@ -40,7 +40,7 @@ Sharing in formDAM never opens a server. **Share as Encrypted Package...** (Shar
 **Sharing** (Pinned), Sync & Shared Library:
 
 - **Sync This Library** into a **Sync folder** that your own sync client carries; Sync Now runs a pass. Private items never leave.
-- **Shared Library**: on this network, family members' computers take part (On (this computer takes part)). This computer is called by a name; Add Device, share the **key** (Show Key, New Key, Use Key, Paste a key from another family member). Move items to the Shared Library or back to the Personal Library; filter by In Personal Library, In Shared Library or Both Libraries.
+- **Shared Library**: on this network, family members' computers take part (On (this computer takes part)). This computer is called by a name; Add Device, share the **key** (Show Key, New Key, Use Key, Paste a key from another family member). Move items to the Shared Library or back to the Personal Library; filter by In Personal Library, In Shared Library or Both Libraries. An original over 1 GB (a long video, for example) stays on the computer that has it, and the Sharing page counts the items it could not receive.
 
 ## Related
 

@@ -99,10 +99,7 @@ export function mountImportPage(host: HTMLElement): () => void {
       pollJob(res.job_id, (job) => {
         goBtn.disabled = false;
         progress.classList.add("hidden");
-        if (job.phase === "error") {
-          toast(job.error, "error");
-          return;
-        }
+        if (job.phase === "error") return;
         const c = job.counts;
         const verb = refCheck.checked ? "Referenced" : moveCheck.checked ? "Moved" : "Copied";
         toast(`${verb} ${countFmt(c.imported ?? 0)} into the library · ${countFmt(c.duplicates ?? 0)} exact duplicates skipped${moveCheck.checked ? "" : " · originals left in place"}`);
@@ -348,8 +345,7 @@ export function mountImportPage(host: HTMLElement): () => void {
         progress.classList.add("hidden");
         syncBrowseButtons();
         if (done.phase === "error") {
-          toast(done.error ?? "Import failed; keep the device unlocked & trusted, then retry.", "error");
-          setPhoneStatus(done.error ?? "");
+          setPhoneStatus(done.error || "Import failed; keep the device unlocked & trusted, then retry.");
           return;
         }
         const c = done.counts ?? {};

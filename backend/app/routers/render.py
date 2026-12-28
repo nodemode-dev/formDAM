@@ -1,18 +1,20 @@
 import hashlib
 import io
 import os
+import threading
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from ..config import cache_dir
-from ..db import q1
+from ..db import q1, reset_thread_conn, setting_get
 from ..services import decode, editsvc, libraryfs
 from .guard import ensure_visible
 from .revalidate import NO_STORE, file_tag, must_not_store, revalidated_file, revalidated_headers
 
 router = APIRouter()
 WIDTHS = (640, 1280, 2048, 3072, 4096)
+RENDER_CACHE_BYTES = 2 * 1024 ** 3
 
 
 def _bucket(w: int) -> int:
@@ -26,6 +28,44 @@ def render_folder() -> str:
     folder = os.path.join(cache_dir(), "render")
     os.makedirs(folder, exist_ok=True)
     return folder
+
+
+def sweep_cache() -> int:
+    limit = int(setting_get("render_cache_bytes") or RENDER_CACHE_BYTES)
+    files = []
+    with os.scandir(render_folder()) as entries:
+        for entry in entries:
+            if not entry.name.endswith(".webp"):
+                continue
+            try:
+                info = entry.stat()
+            except OSError:
+                continue
+            files.append((max(info.st_atime, info.st_mtime), info.st_size, entry.path))
+    total = sum(size for _, size, _ in files)
+    removed = 0
+    for _, size, path in sorted(files):
+        if total <= limit:
+            break
+        try:
+            os.unlink(path)
+        except OSError:
+            continue
+        total -= size
+        removed += 1
+    return removed
+
+
+def sweep_at_start() -> None:
+    def run() -> None:
+        try:
+            sweep_cache()
+        except Exception as exc:
+            print(f"render cache: the sweep at start stopped: {exc}", flush=True)
+        finally:
+            reset_thread_conn()
+
+    threading.Thread(target=run, name="formDAM-render-sweep", daemon=True).start()
 
 
 def clear_cached(media_id: int) -> None:

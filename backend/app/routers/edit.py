@@ -197,7 +197,7 @@ def _base(row, width: int, raw_opts: Optional[Dict[str, Any]] = None, external: 
     return img
 
 
-@router.post("/media/{media_id}/preview")
+@router.post("/media/{media_id:int}/preview")
 def preview(media_id: int, body: PreviewIn, request: Request):
     row = _row(media_id, request)
     if row["kind"] != "image":

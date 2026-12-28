@@ -36,7 +36,6 @@ describe("duplicates page", () => {
     ["Keep best, trash the rest"],
     ["Keep this one"],
     ["Trash"],
-    ["Resolve all exact"],
   ])("shows a refused %s as an error toast", async (label) => {
     node.on("unhandledRejection", onUnhandled);
     const before = errorToasts().length;

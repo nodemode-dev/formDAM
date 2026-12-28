@@ -43,26 +43,11 @@ export function mountDedupPage(host: HTMLElement): () => void {
   const sliderVal = h("span", { style: "font-variant-numeric:tabular-nums;color:var(--text-muted)" }, "94");
   slider.addEventListener("input", () => (sliderVal.textContent = slider.value));
   const scanBtn = h("button", { class: "btn primary", type: "button" }, iconEl("refresh"), "Scan Library") as HTMLButtonElement;
-  const exactBtn = h("button", { class: "btn", type: "button" }, "Resolve all exact") as HTMLButtonElement;
   const videosCheck = h("input", { type: "checkbox", checked: true }) as HTMLInputElement;
   videosCheck.checked = true;
-  const autoExactCheck = h("input", { type: "checkbox" }) as HTMLInputElement;
-  let kindFilter: "all" | "exact" | "visual" = "all";
-  const chips = h("div", { class: "chip-row" });
-  (["all", "exact", "visual"] as const).forEach((kind) => {
-    const chip = h("button", { type: "button" }, kind === "all" ? "All" : kind === "exact" ? "Exact" : "Visual");
-    chip.dataset.kind = kind;
-    chip.addEventListener("click", () => {
-      kindFilter = kind;
-      chips.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.kind === kind));
-      render();
-    });
-    chips.append(chip);
-  });
-  chips.querySelector("button")!.classList.add("active");
   const totals = h("span", { class: "topbar-sub" }, "");
   const status = h("p", { style: "margin:0 0 16px;color:var(--text-faint);font-size:12.5px" },
-    "Powered by the deduplakit visual engine: exact byte matches plus perceptual matching across photos & videos. Resolving keeps the best copy & moves the rest to Recently Deleted.");
+    "Powered by the deduplakit visual engine: perceptual matching across photos & videos. Identical files never reach this page, because import skips a file the library already holds. The copies in a set look alike but are not the same file; resolving keeps the best one & moves the rest to Recently Deleted.");
   const setsWrap = h("div", {});
   const pad = h(
     "div",
@@ -71,14 +56,11 @@ export function mountDedupPage(host: HTMLElement): () => void {
       h("h2", {}, "Duplicates"),
       totals,
       h("span", { class: "head-spacer" }),
-      chips,
       h("span", { class: "zoom-wrap" }, iconEl("sliders"), slider, sliderVal),
-      exactBtn,
       scanBtn,
     ),
     h("div", { style: "display:flex;gap:20px;margin:0 0 12px" },
       h("label", { class: "field-check" }, videosCheck, "Include videos"),
-      h("label", { class: "field-check" }, autoExactCheck, "Auto-resolve exact sets during scan"),
     ),
     status,
     setsWrap,
@@ -139,11 +121,9 @@ export function mountDedupPage(host: HTMLElement): () => void {
   }
 
   function render(): void {
-    const all = state.dedupSets;
-    const sets = kindFilter === "all" ? all : all.filter((s) => s.match_kind === kindFilter);
-    exactBtn.disabled = !all.some((s) => s.match_kind === "exact");
-    const reclaimable = all.reduce((sum, s) => sum + ((s as { reclaimable?: number }).reclaimable ?? 0), 0);
-    totals.textContent = all.length ? `${countFmt(all.length)} sets · ${humanBytes(reclaimable)} reclaimable` : "";
+    const sets = state.dedupSets;
+    const reclaimable = sets.reduce((sum, s) => sum + ((s as { reclaimable?: number }).reclaimable ?? 0), 0);
+    totals.textContent = sets.length ? `${countFmt(sets.length)} sets · ${humanBytes(reclaimable)} reclaimable` : "";
     if (sets.length === 0) {
       setsWrap.replaceChildren(
         h("div", { class: "empty-center" },
@@ -166,14 +146,12 @@ export function mountDedupPage(host: HTMLElement): () => void {
         body: JSON.stringify({
           threshold: Number(slider.value),
           include_videos: videosCheck.checked,
-          auto_resolve_exact: autoExactCheck.checked,
         }),
       });
       toast("Duplicate scan started");
       pollJob(res.job_id, (job) => {
         scanBtn.disabled = false;
-        if (job.phase === "error") toast(job.error, "error");
-        else {
+        if (job.phase === "done") {
           const skipped = job.counts.videos_skipped ?? 0;
           toast(`Found ${countFmt((job.counts.exact_sets ?? 0) + (job.counts.visual_sets ?? 0))} sets${skipped ? ` · ${countFmt(skipped)} videos skipped (ffmpeg missing)` : ""}`);
         }
@@ -185,12 +163,6 @@ export function mountDedupPage(host: HTMLElement): () => void {
       toast(String((err as Error).message), "error");
     }
   });
-
-  exactBtn.addEventListener("click", () => void guarded(async () => {
-    const res = await api<{ trashed: number }>("/dedup/resolve-exact", { method: "POST" });
-    toast(`Moved ${countFmt(res.trashed)} exact copies to Recently Deleted`);
-    refreshAfterChange();
-  }));
 
   const off = on("dedup", render);
   render();
