@@ -148,6 +148,21 @@ formDAM for Android runs on Android 14 or newer (64-bit Arm): tablets, Samsung D
 
 Build it with `setup/build_android` (details in [`android/README.md`](android/README.md)); FormCompiler builds the released APK.
 
+<!-- formbench:start -->
+## FormBench
+
+<p>
+  <a href="https://formai.tools/benchmarks/formdam/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://formai.tools/benchmarks/formdam/score-dark.svg">
+      <img src="https://formai.tools/benchmarks/formdam/score.svg" alt="FormDAM's current FormBench scores: Parity and Beyond" width="720">
+    </picture>
+  </a>
+</p>
+
+How FormDAM compares with what it replaces and with its open rivals, check by check: [formai.tools/benchmarks/formdam](https://formai.tools/benchmarks/formdam/). The picture always shows the newest scores.
+<!-- formbench:end -->
+
 ## Download
 
 | Platform | Download | Release |
